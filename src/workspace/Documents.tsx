@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Icon, Modal, Spinner, copyText, fmtDate, useToast } from '../components/ui'
 import { renderMarkdown } from '../lib/markdown'
-import { CLIENT_DOC_KINDS, DOC_KINDS, acceptDocument, addDocument, deleteDocument, deleteDocumentNote, docKind, docKindLabel, listDocumentNotes, listDocuments, saveDocumentNote, updateDocument, type ClientDocument, type DocKind } from '../lib/project'
+import { CLIENT_DOC_KINDS, DOC_KINDS, acceptDocument, addDocument, deleteDocument, deleteDocumentNote, docKind, docKindLabel, listDocumentNotes, listDocuments, saveDocumentNote, shareDocument, updateDocument, type ClientDocument, type DocKind } from '../lib/project'
 import { logActivity } from '../lib/cases'
 import type { Client } from '../lib/types'
 import { signedUrls } from '../lib/workspace'
@@ -29,6 +30,10 @@ export default function Documents({
   // dziennik aktywności klienta w sprawie (administratorki nie zapisujemy)
   const log = (kind: string, label?: string, meta?: Record<string, unknown>) => !isAdmin && logActivity(caseId, kind, label, meta)
   const [cat, setCat] = useState<DocKind | 'all'>('all')
+  const [sharing, setSharing] = useState<ClientDocument | null>(null)
+  // link z e-maila (?dokument=id) od razu otwiera dokument
+  const [params, setParams] = useSearchParams()
+  const wanted = params.get('dokument')
 
   const load = useCallback(async () => {
     const all = await listDocuments(client.id)
@@ -45,6 +50,17 @@ export default function Documents({
   useEffect(() => {
     load().catch((e) => toast((e as Error).message))
   }, [load, toast])
+  useEffect(() => {
+    const d = wanted && docs?.find((x) => x.id === wanted)
+    if (!d) return
+    setParams((p) => { p.delete('dokument'); return p }, { replace: true })
+    if (d.content) {
+      log('document_opened', d.title)
+      setReadAt(Date.now())
+      setReading(d)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docs, wanted])
 
   if (!docs) return <Spinner />
 
@@ -234,13 +250,19 @@ export default function Documents({
                           if (!d.visible && d.content?.includes('[DO UZUPEŁNIENIA')) {
                             if (!confirm('W treści są jeszcze znaczniki [DO UZUPEŁNIENIA]. Klient je zobaczy. Udostępnić mimo to?')) return
                           }
-                          await updateDocument(d.id, { visible: !d.visible })
-                          toast(d.visible ? 'Ukryto przed klientem' : 'Udostępniono klientowi')
+                          if (!d.visible) return setSharing(d)
+                          await updateDocument(d.id, { visible: false })
+                          toast('Ukryto przed klientem')
                           load()
                         }}
                       >
                         {d.visible ? 'Ukryj przed klientem' : 'Udostępnij klientowi'}
                       </button>
+                      {d.visible && (
+                        <button className="btn btn-sm" aria-label="Wyślij klientowi e-mail o dokumencie" title="Wyślij klientowi e-mail o dokumencie" onClick={() => setSharing(d)}>
+                          <Icon name="mail" size={15} />
+                        </button>
+                      )}
                       <button
                         className="btn btn-sm btn-danger"
                         onClick={async () => {
@@ -305,6 +327,26 @@ export default function Documents({
           }}
         />
       )}
+      {sharing && (
+        <ShareDoc
+          doc={sharing}
+          client={client}
+          onClose={() => setSharing(null)}
+          onShare={async (message, mode, to, salutation) => {
+            if (mode === 'silent') {
+              await updateDocument(sharing.id, { visible: true })
+              toast('Udostępniono klientowi bez e-maila')
+            } else {
+              const sent = await shareDocument(sharing.id, message, mode === 'test', to, salutation)
+              toast(mode === 'test' ? `Wysłano test na ${sent}` : sharing.visible ? `Wysłano e-mail na ${sent}` : `Udostępniono i wysłano e-mail na ${sent}`)
+            }
+            if (mode !== 'test') {
+              setSharing(null)
+              load()
+            }
+          }}
+        />
+      )}
       {reading && (
         <DocReader
           doc={reading}
@@ -323,6 +365,95 @@ export default function Documents({
         />
       )}
     </div>
+  )
+}
+
+/** Udostępnienie dokumentu: z e-mailem do klienta (z linkiem prosto do dokumentu), test do siebie albo po cichu. */
+function ShareDoc({ doc, client, onClose, onShare }: { doc: ClientDocument; client: Client; onClose: () => void; onShare: (message: string, mode: 'send' | 'test' | 'silent', to: string, salutation: string) => Promise<void> }) {
+  const toast = useToast()
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  // adres logowania i adres kontaktowy, jeśli są różne (np. osoba, która w imieniu klienta prowadzi sprawę)
+  // domyślnie adres kontaktowy: to na niego klient prosi o korespondencję
+  const addresses = [...new Set([client.email, client.login_email].filter(Boolean) as string[])]
+  // zwrot z danych klienta dotyczy właściciela konta; dla innego adresu podpowiadamy imię z adresu (konrad.kowalski@ → Konrad)
+  const greetFor = (a: string) => {
+    if (a === client.login_email || addresses.length < 2) return client.salutation ?? ''
+    const first = a.split('@')[0].split(/[._\-\d]+/)[0]
+    const generic = /^(biuro|kontakt|info|office|sklep|salon|optyka|admin|hello|poczta|recepcja|rezerwacje)$/i
+    return /^\p{L}{3,}$/u.test(first) && !generic.test(first) ? first[0].toUpperCase() + first.slice(1).toLowerCase() : ''
+  }
+  const [to, setTo] = useState(addresses[0] ?? '')
+  const [salutation, setSalutation] = useState(greetFor(addresses[0] ?? ''))
+  const toAccept = doc.requires_acceptance && !doc.accepted_at
+  const go = async (mode: 'send' | 'test' | 'silent') => {
+    setBusy(true)
+    try {
+      await onShare(message.trim(), mode, to, salutation.trim())
+    } catch (e) {
+      toast((e as Error).message)
+    }
+    setBusy(false)
+  }
+  return (
+    <Modal label="Udostępnij dokument" onClose={onClose}>
+      <div className="eyebrow">Dokumenty</div>
+      <h2 style={{ marginTop: 8, marginBottom: 14 }}>{doc.visible ? 'E-mail o dokumencie' : 'Udostępnij klientowi'}</h2>
+      <div className="stack">
+        <p style={{ margin: 0 }}>
+          Dokument: <strong>{doc.title}</strong>
+          {addresses.length < 2 && (
+            <>
+              <br />
+              Do: <strong>{to || 'brak adresu e-mail klienta'}</strong>
+            </>
+          )}
+        </p>
+        {addresses.length > 1 && (
+          <label className="field">
+            <span className="label">Do</span>
+            <select className="select" value={to} onChange={(e) => {
+              setTo(e.target.value)
+              setSalutation(greetFor(e.target.value))
+            }}>
+              {addresses.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                  {a === client.login_email ? ' (adres logowania)' : ' (adres kontaktowy)'}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <Field
+          label={client.address_form === 'ty' ? 'Zwrot w powitaniu (np. Konrad, Olu)' : 'Zwrot w powitaniu (np. Pani Aleksandro)'}
+          value={salutation}
+          onChange={setSalutation}
+          placeholder={client.address_form === 'ty' ? 'bez zwrotu: „Cześć!”' : 'bez zwrotu: „Dzień dobry,”'}
+        />
+        <p className="muted" style={{ margin: 0, fontSize: 14 }}>
+          W e-mailu będzie tytuł{doc.note ? ', notatka dla klienta' : ''}{toAccept ? ', informacja, że dokument czeka na akceptację,' : ''} i przycisk „Otwórz dokument”, który otwiera go od razu w strefie klienta.
+          {!client.user_id && ' Klient nie ma jeszcze konta w panelu: najpierw załóż je w zakładce Ankiety i dostęp.'}
+        </p>
+        <Field label="Dodatkowa wiadomość (opcjonalnie)" value={message} onChange={setMessage} textarea placeholder="np. Proszę o akceptację do piątku, potem przygotuję umowę." />
+      </div>
+      <div className="modal-actions">
+        <button className="btn" onClick={onClose}>
+          Anuluj
+        </button>
+        {!doc.visible && (
+          <button className="btn" disabled={busy} onClick={() => go('silent')}>
+            Udostępnij bez e-maila
+          </button>
+        )}
+        <button className="btn" disabled={busy || !to} onClick={() => go('test')}>
+          Wyślij test do mnie
+        </button>
+        <button className="btn btn-primary" disabled={busy || !to} onClick={() => go('send')}>
+          {busy ? 'Wysyłam…' : doc.visible ? 'Wyślij e-mail' : 'Udostępnij i wyślij e-mail'}
+        </button>
+      </div>
+    </Modal>
   )
 }
 

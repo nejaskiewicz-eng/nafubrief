@@ -392,6 +392,18 @@ export async function deleteDocumentNote(docId: string) {
 export async function updateDocument(id: string, patch: Partial<Pick<ClientDocument, 'title' | 'note' | 'content' | 'visible' | 'requires_acceptance' | 'kind'>>) {
   must(await sb().from('client_documents').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id))
 }
+/** Udostępnienie dokumentu z e-mailem do klienta (funkcja Netlify, wysyłka przez Resend). Test idzie do administratorki i niczego nie udostępnia. */
+export async function shareDocument(documentId: string, message: string, test = false, to?: string, salutation?: string): Promise<string> {
+  const { data } = await sb().auth.getSession()
+  const res = await fetch('/.netlify/functions/document-share', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token ?? ''}` },
+    body: JSON.stringify({ documentId, message, test, to, salutation }),
+  })
+  const out = (await res.json().catch(() => ({}))) as { error?: string; to?: string }
+  if (!res.ok) throw new Error(out.error ?? `Błąd ${res.status}`)
+  return out.to ?? ''
+}
 export async function acceptDocument(id: string) {
   must(await sb().rpc('accept_document', { p_doc: id }))
 }
