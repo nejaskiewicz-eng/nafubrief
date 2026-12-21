@@ -6,9 +6,11 @@ export default function Messages({
   clientId,
   isAdmin,
   scoped = false,
+  noFiles = false,
   preview = false,
 }: {
   scoped?: boolean
+  noFiles?: boolean
   preview?: boolean
   clientId: string
   isAdmin: boolean
@@ -37,7 +39,7 @@ export default function Messages({
   }, [list?.length])
 
   const send = async () => {
-    if (preview || busy || (!body.trim() && !file)) return
+    if (preview || (noFiles && file) || busy || (!body.trim() && !file)) return
     setBusy(true)
     try {
       const text = body.trim() || (file ? `Plik: ${file.name}` : '')
@@ -70,7 +72,9 @@ export default function Messages({
             <p className="muted" style={{ textAlign: 'center', padding: 24 }}>
               {isAdmin
                 ? 'Brak wiadomości. Napisz do klienta, np. z prośbą o materiały.'
-                : 'Tu można napisać bezpośrednio do mnie i załączyć plik. Odpowiem w tym samym wątku.'}
+                : noFiles
+                  ? 'Tu można napisać bezpośrednio do mnie.'
+                  : 'Tu można napisać bezpośrednio do mnie i załączyć plik. Odpowiem w tym samym wątku.'}
             </p>
           )}
           {list.map((m) => {
@@ -111,7 +115,11 @@ export default function Messages({
             }}
           />
           <div className="row">
-            <button className="btn btn-sm" disabled={preview || busy} onClick={() => fileInput.current?.click()}>
+            <button
+              className="btn btn-sm"
+              disabled={noFiles || preview || busy}
+              onClick={() => fileInput.current?.click()}
+            >
               <Icon name="plus" size={15} /> {file ? file.name : 'Załącz plik'}
             </button>
             {file && (
@@ -124,7 +132,13 @@ export default function Messages({
               {busy ? 'Wysyłam…' : 'Wyślij'}
             </button>
           </div>
-          <input ref={fileInput} type="file" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <input
+            disabled={noFiles || preview}
+            ref={fileInput}
+            type="file"
+            hidden
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          />
         </div>
       </div>
     </div>

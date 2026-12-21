@@ -76,7 +76,9 @@ export default function Assigned({ client, email, preview }: { client: Client; e
   }
   const can = (k: string) => data?.rights.includes(k)
   const form = data?.briefs?.find((b) => b.slug === brief)
-  if (form && can('fill:' + form.id) && form.status !== 'submitted') {
+  const phaseTwo = form?.schema.onboarding?.unlockedAt
+  const formSchema = phaseTwo && form ? { ...form.schema, sections: form.schema.sections.slice(1) } : form?.schema
+  if (form && formSchema && can('fill:' + form.id) && form.status !== 'submitted') {
     return (
       <>
         <Link className="btn btn-ghost" to={home}>
@@ -91,7 +93,7 @@ export default function Assigned({ client, email, preview }: { client: Client; e
           }
           urgent={!!form.schema.onboarding}
           mode={preview ? 'preview' : 'fill'}
-          data={{ ...form, own_title: true, client_name: client.company || client.name }}
+          data={{ ...form, schema: formSchema, own_title: true, client_name: client.company || client.name }}
           backHref={home}
           account={<AccountBar email={email} />}
           saver={
@@ -105,6 +107,7 @@ export default function Assigned({ client, email, preview }: { client: Client; e
   }
   const start = data?.briefs?.find((b) => b.schema.onboarding)
   const guide = start?.schema.onboarding
+  const locked = !!guide?.pending?.length
   const offer = data?.docs?.find((d) => d.id === guide?.offer)
   const otherDocs = data?.docs?.filter((d) => d !== offer) ?? []
   function fileButton(f?: Item) {
@@ -200,12 +203,29 @@ export default function Assigned({ client, email, preview }: { client: Client; e
       {' '}
       {!!data?.briefs?.length && (
         <section id="ankiety" className="card">
-          <h2>{guide ? 'Kroki 2 do 4. Ankieta' : 'Ankiety'}</h2>
+          <h2>
+            {guide ? (locked ? 'Etap 1 z 2 · Decyzje i rozliczenia' : 'Etap 2 z 2 · Zapowiedź i zespół') : 'Ankiety'}
+          </h2>
           {start && start.status !== 'submitted' && (
             <p>
-              Proszę przygotować dane do umów, kontakt na stronę oraz imiona, nazwiska, adresy e-mail i zakres
-              obowiązków członków zespołu. Proszę nie wpisywać haseł.
+              {locked
+                ? 'Proszę przeczytać ofertę i obie umowy, przekazać decyzję i wybrać sposób fakturowania. Dane zespołu zostaną odblokowane po podpisaniu umów i uzgodnieniu warunków powierzenia.'
+                : 'Proszę przygotować kontakt na stronę oraz imiona, nazwiska, adresy e-mail i zakres obowiązków członków zespołu.'}{' '}
+              Proszę nie wpisywać haseł.
             </p>
+          )}
+          {locked && start?.status === 'submitted' && (
+            <p>Decyzje przekazane. Po podpisaniu obu umów oraz uzgodnieniu dostawców i zabezpieczeń otworzę etap 2.</p>
+          )}
+          {start && guide?.unlockedAt && start.status !== 'submitted' && (
+            <details>
+              <summary>Decyzje z pierwszego etapu</summary>
+              <div style={{ whiteSpace: 'pre-wrap' }}>
+                {briefToMarkdown('Decyzje', { sections: start.schema.sections.slice(0, 1) }, start.answers, {
+                  includeEmpty: true,
+                })}
+              </div>
+            </details>
           )}
           {data.briefs.map((b) =>
             can('fill:' + b.id) && b.status !== 'submitted' ? (
@@ -285,7 +305,10 @@ export default function Assigned({ client, email, preview }: { client: Client; e
       )
     const tab = sections.find(([key]) => key === hash.slice(1))?.[0] ?? ''
     const sent = start.status === 'submitted'
-    const progress = surveyProgress(start.schema, start.answers ?? {})
+    const progress = surveyProgress(
+      guide.unlockedAt ? { sections: start.schema.sections.slice(1) } : start.schema,
+      start.answers ?? {},
+    )
     const chapters = offer?.text?.split(/^## /m).filter(Boolean) ?? []
     const excerpt = (body: string) => (
       <div className="owner-copy" dangerouslySetInnerHTML={{ __html: renderMarkdown(body) }} />
@@ -315,7 +338,8 @@ export default function Assigned({ client, email, preview }: { client: Client; e
                 </p>
                 <div className="owner-status">
                   <strong>
-                    {sent ? 'Ankieta wysłana' : progress.done ? 'Ankieta w trakcie' : 'Pilne · Decyzje na start'}
+                    {locked ? 'Etap 1 z 2' : 'Etap 2 z 2'} ·{' '}
+                    {sent ? 'Odpowiedzi wysłane' : progress.done ? 'W trakcie' : 'Pilne'}
                   </strong>
                   <span>
                     Uzupełnione pytania: {progress.done} z {progress.total}
@@ -325,16 +349,20 @@ export default function Assigned({ client, email, preview }: { client: Client; e
                 {!sent && (
                   <ol style={{ lineHeight: 1.65, paddingLeft: 22 }}>
                     <li>Zapoznanie się z koncepcją i ofertą.</li>
-                    <li>Decyzja o zakresie prac i kosztach lub zgłoszenie uwag.</li>
-                    <li>Przekazanie informacji do pilnej aktualizacji strony na WordPressie.</li>
-                    <li>Wskazanie osób z zespołu, ich obowiązków i uprawnień.</li>
+                    <li>Decyzja o zakresie i kosztach, wybór sposobu fakturowania lub zgłoszenie uwag.</li>
+                    <li>Podpisanie obu umów oraz uzgodnienie dostawców i zabezpieczeń.</li>
+                    <li>Po odblokowaniu etapu 2 przekazanie informacji do WordPressa, danych zespołu i uprawnień.</li>
                   </ol>
                 )}
                 <p>
-                  {sent
-                    ? 'Dziękuję za odpowiedzi. Sprawdzę ustalenia i skontaktuję się ze wskazanymi osobami.'
-                    : 'Kroki 2 do 4 są w jednej ankiecie. Po jej wysłaniu przejmę koordynację prac z wyznaczonymi osobami.'}{' '}
-                  <a href="#doc">Umowy i dokumenty</a> zawierają materiały do wglądu. Wersje do podpisu przekażę osobno.
+                  {locked
+                    ? sent
+                      ? 'Dziękuję za decyzje. Po podpisaniu umów i uzgodnieniu zasad przetwarzania danych otworzę drugą część ankiety.'
+                      : 'Na początek proszę wypełnić etap 1 bez danych pracowników i plików. Proszę zapoznać się z projektami w zakładce '
+                    : sent
+                      ? 'Dziękuję. Przejmuję koordynację prac ze wskazanymi osobami.'
+                      : 'Proszę dokończyć ankietę. Pierwsze decyzje są zapisane.'}
+                  {locked && !sent && <a href="#doc">Umowy i dokumenty</a>}
                 </p>
                 <div className="row">
                   {offer && (
@@ -486,7 +514,16 @@ export default function Assigned({ client, email, preview }: { client: Client; e
                 .map((c) => (
                   <article key={c}>{excerpt('### ' + c)}</article>
                 ))}
-              <p>To harmonogram płatności. Potwierdzenia wpłat i faktury przekażę na adres wskazany w ankiecie.</p>
+              <p>
+                Sposób fakturowania nie zmienia harmonogramu trzech wpłat. Numer rachunku znajduje się w § 5 umowy
+                głównej.
+              </p>
+              <p>
+                Preferencja fakturowania:{' '}
+                {typeof start.answers?.billing_preference === 'string'
+                  ? start.answers.billing_preference
+                  : 'do wskazania w etapie 1'}
+              </p>
               <a href="#ankiety">Dane do faktury w ankiecie</a>
             </section>
           )}
@@ -494,8 +531,9 @@ export default function Assigned({ client, email, preview }: { client: Client; e
             <section className="card stack">
               <h2>Zespół i uprawnienia</h2>
               <p>
-                W części 4 proszę podać imię, nazwisko, służbowy e-mail i zakres współpracy każdej osoby. W części 5
-                ustalimy dostęp osoby odpowiedzialnej za oprawę wizualną.
+                {locked
+                  ? 'Dane zespołu można przekazać dopiero po podpisaniu obu umów, uzgodnieniu dostawców i zabezpieczeń oraz odblokowaniu etapu 2 przez NAFU.'
+                  : 'Proszę podać imię, nazwisko, służbowy e-mail, zakres współpracy i uprawnienia każdej osoby. W ostatniej części ustalimy dostęp osoby odpowiedzialnej za oprawę wizualną.'}
               </p>
               <p>
                 Wskazanie osoby nie tworzy konta. Uprawnienia nadaję osobno po ustaleniu zakresu. Oferta i rozliczenia
@@ -523,7 +561,7 @@ export default function Assigned({ client, email, preview }: { client: Client; e
                     ),
                 )}
               <div>
-                {!sent && can('fill:' + start.id) ? (
+                {!locked && !sent && can('fill:' + start.id) ? (
                   <Link className="btn btn-primary" to={home + '/' + start.slug + '#zespol'}>
                     Przejdź do danych zespołu
                   </Link>
@@ -552,7 +590,13 @@ export default function Assigned({ client, email, preview }: { client: Client; e
           {tab === 'wiadomosci' && can('chat') && (
             <>
               <h2>Wiadomości</h2>
-              <Messages clientId={client.id} isAdmin={false} scoped preview={preview} />
+              {locked && (
+                <p>
+                  Do czasu uzgodnienia powierzenia proszę ograniczyć rozmowę do spraw umownych. Proszę nie przesyłać
+                  danych zespołu, plików ani haseł.
+                </p>
+              )}
+              <Messages clientId={client.id} isAdmin={false} scoped noFiles={locked} preview={preview} />
             </>
           )}
           {tab === 'konto' && (

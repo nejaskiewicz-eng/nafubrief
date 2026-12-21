@@ -462,7 +462,7 @@ function Welcome({
               <span className="wl-time">
                 <strong>ok. {minutes} min</strong>
                 <span>
-                  {sections.length} części · Liczba pytań: {count}
+                  {sections.length===1?'1 część':sections.length+' części'} · Liczba pytań: {count}
                 </span>
               </span>
             </div>
@@ -530,8 +530,8 @@ function ThankYou({ data, backHref }: { data: PublicBrief; backHref?: string }) 
               Dziękuję<span className="accent">!</span>
             </h1>
             <p className="lead">
-              Odpowiedzi z ankiety „{data.title}” dotarły do NAFU Design. {data.schema.onboarding?'To wszystko na tym etapie. Sprawdzę ustalenia i skontaktuję się w sprawie dalszych prac.':'Przeanalizuję je i odezwę się z propozycjami.'}
-              {'\n\n'}W sprawie zmian proszę o telefon lub e-mail.
+              Odpowiedzi z ankiety „{data.title}” dotarły do NAFU Design. {data.schema.onboarding?.pending?.length?'Po podpisaniu obu umów i uzgodnieniu dostawców i zabezpieczeń odblokuję etap 2.':data.schema.onboarding?'To wszystko na tym etapie. Sprawdzę ustalenia i skontaktuję się w sprawie dalszych prac.':'Przeanalizuję je i odezwę się z propozycjami.'}
+              {'\n\n'}W sprawie zmian proszę o kontakt w panelu lub e-mailem.
             </p>
             <div className="row">
               {backHref && (

@@ -159,6 +159,21 @@ function BriefsTab({ client, briefs, reload }: { client: Client; briefs: Brief[]
   return (
     <div className="two-col">
       <div className="stack">
+        {live.map(b=>b.schema.onboarding?.pending?.length ? <div className="card stack" key={b.id}>
+          <h3>Etap 2 · WordPress i zespół</h3>
+          <p>Po otrzymaniu decyzji proszę sprawdzić zakres, płatności i sposób fakturowania. Drugi etap można udostępnić dopiero po podpisaniu obu umów oraz uzgodnieniu zabezpieczeń, dostawców i retencji.</p>
+          <button className="btn btn-primary" disabled={b.status!=='submitted'} onClick={async()=>{
+            if(!window.confirm('Czy obie umowy zostały podpisane, a wykaz usług, zgody, zabezpieczenia i retencja są uzgodnione? Potwierdzenie otworzy dalsze części ankiety.')) return
+            try {
+              const current=await api.getBrief(b.id)
+              const g=current.schema.onboarding
+              if(!g?.pending?.length || current.status!=='submitted' || current.submitted_at!==b.submitted_at) {await reload();return}
+              await api.updateBrief(b.id,{status:'in_progress',submitted_at:null,title:'INSIDE ARTLANE | Zapowiedź i zespół',description:'Etap 2 z 2. Informacje do zapowiedzi i uprawnienia zespołu.',intro:'Proszę podać informacje do zapowiedzi i wskazać zespół. Proszę nie wpisywać haseł.',schema:{...current.schema,sections:[...current.schema.sections,...g.pending],onboarding:{...g,pending:undefined,decisionsAt:current.submitted_at??undefined,unlockedAt:new Date().toISOString()}}})
+              await reload()
+              toast('Drugi etap ankiety jest dostępny. Decyzje z pierwszego etapu zachowano.')
+            } catch(e){toast((e as Error).message)}
+          }}>{b.status==='submitted'?'Potwierdź warunki i odblokuj etap 2':'Oczekiwanie na decyzje z etapu 1'}</button>
+        </div>:null)}
         {drafts.length > 0 && (
           <div className="panel-dark brand-band">
             <div className="eyebrow" style={{ color: 'var(--teal)' }}>
