@@ -5,6 +5,7 @@ import { api, type Session } from '../../lib/api'
 import type { Client } from '../../lib/types'
 import { unreadCount } from '../../lib/workspace'
 import { caseUnread, notifyClientVisit, touchPanel } from '../../lib/cases'
+import Assigned from './Assigned'
 import Access from '../../workspace/Access'
 import Cases from '../../workspace/Cases'
 import Documents from '../../workspace/Documents'
@@ -44,7 +45,7 @@ export default function ClientArea() {
   }, [load])
 
   // wejście klienta do panelu: powiadomienie dla administratorki (raz na wizytę) i sygnał obecności co minutę
-  const realClient = ctx?.session?.role === 'client' && !ctx.session.preview ? ctx.mine?.id : undefined
+  const realClient = ctx?.session?.role === 'client' && !ctx.session.preview && !ctx.mine?.scoped ? ctx.mine?.id : undefined
   useEffect(() => {
     if (!realClient) return
     notifyClientVisit()
@@ -55,6 +56,7 @@ export default function ClientArea() {
   if (!ctx) return <Loading />
   // pierwsze logowanie albo hasło nadane przez administratorkę: najpierw własne hasło
   if (ctx.session?.role === 'client' && ctx.session.mustChangePassword) return <SetPassword onDone={load} />
+  if (ctx.mine?.scoped && ctx.session) return <Assigned key={ctx.mine.user_id} client={ctx.mine} email={ctx.session.email} />
   return (
     <>
       {ctx.session?.preview && (

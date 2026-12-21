@@ -226,7 +226,7 @@ export const api = {
   },
 
   /** Konto klienta: utworzenie, nowe hasło, usunięcie dostępu */
-  async clientAccess(action: 'create' | 'password' | 'remove' | 'preview', clientId: string, email?: string, password?: string) {
+  async clientAccess(action: 'create' | 'password' | 'remove' | 'preview' | 'team', clientId: string, email?: string, password?: string) {
     if (isDemo)
       return demo((db) => {
         const c = db.clients.find((x) => x.id === clientId)!

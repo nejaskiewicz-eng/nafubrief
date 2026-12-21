@@ -3,7 +3,7 @@
 import type { Handler } from '@netlify/functions'
 import { createClient } from '@supabase/supabase-js'
 
-type Body = { action: 'create' | 'password' | 'remove' | 'preview'; clientId: string; email?: string; password?: string }
+type Body = { action: 'create' | 'password' | 'remove' | 'preview' | 'team'; clientId: string; email?: string; password?: string }
 
 const json = (statusCode: number, body: unknown) => ({
   statusCode,
@@ -42,12 +42,14 @@ export const handler: Handler = async (event) => {
 
   const admin = createClient(url, secret, { auth: { autoRefreshToken: false, persistSession: false } })
 
-  if (body.action === 'create') {
+  if (body.action === 'create' || body.action === 'team') {
+    const team = body.action === 'team'
+    if (team && (!client.user_id || (body.password || '').length < 12)) return json(400, { error: 'Wymagane konto główne i hasło min. 12 znaków.' })
     const email = (body.email || '').trim().toLowerCase()
     const password = body.password || ''
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json(400, { error: 'Podaj poprawny adres e-mail.' })
     if (password.length < 8) return json(400, { error: 'Hasło musi mieć co najmniej 8 znaków.' })
-    if (client.user_id) return json(409, { error: 'Ten klient ma już konto.' })
+    if (!team && client.user_id) return json(409, { error: 'Ten klient ma już konto.' })
     if (email === me.user.email?.toLowerCase()) return json(400, { error: 'To Twój adres administratora. Podaj adres klienta.' })
 
     const { data: created, error } = await admin.auth.admin.createUser({
@@ -60,7 +62,9 @@ export const handler: Handler = async (event) => {
       const exists = /already|registered|exists/i.test(error?.message ?? '')
       return json(400, { error: exists ? 'Konto z tym adresem e-mail już istnieje.' : error?.message ?? 'Nie udało się utworzyć konta.' })
     }
-    const { error: linkErr } = await admin.from('clients').update({ user_id: created.user.id, login_email: email }).eq('id', client.id)
+    const { error: linkErr } = team
+      ? await admin.rpc('bind_team_login', {p_client: client.id, p_user: created.user.id, p_owner: me.user.id})
+      : await admin.from('clients').update({ user_id: created.user.id, login_email: email }).eq('id', client.id).is('user_id', null).select('id').single()
     if (linkErr) {
       await admin.auth.admin.deleteUser(created.user.id)
       return json(500, { error: 'Nie udało się przypisać konta do klienta.' })

@@ -1,0 +1,48 @@
+.perm {
+  max-width: 960px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.perm .card {
+  padding: clamp(16px, 3vw, 32px);
+}
+.perm fieldset {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.perm label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.perm input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--ink);
+}
+.perm-item {
+  border-top: 1px solid #dfe5e6;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+}
+.perm h4 {
+  margin: 24px 0 10px;
+}
+.perm .btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.perm [role='status']:not(:empty) {
+  padding: 16px;
+  background: #d9f3f4;
+  color: #143037;
+  border-radius: 12px;
+}

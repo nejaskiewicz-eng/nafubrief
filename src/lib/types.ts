@@ -78,6 +78,7 @@ export type BriefStatus = 'draft' | 'sent' | 'in_progress' | 'submitted'
 export type AddressForm = 'ty' | 'pani' | 'pan' | 'panstwo'
 
 export interface Client {
+  scoped?: boolean
   id: string
   name: string
   company: string | null

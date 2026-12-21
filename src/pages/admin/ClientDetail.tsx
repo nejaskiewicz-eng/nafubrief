@@ -1,3 +1,4 @@
+import Permissions from './Permissions'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
@@ -28,12 +29,13 @@ import Profile from '../../workspace/Profile'
 import Services from '../../workspace/Services'
 import Team from '../../workspace/Team'
 
-type Tab = 'start' | 'sprawy' | 'briefs' | 'podglad' | 'profil' | 'media' | 'zespol' | 'uslugi' | 'dostepy' | 'dokumenty' | 'wiadomosci' | 'ai' | 'data'
+type Tab = 'permissions' | 'start' | 'sprawy' | 'briefs' | 'podglad' | 'profil' | 'media' | 'zespol' | 'uslugi' | 'dostepy' | 'dokumenty' | 'wiadomosci' | 'ai' | 'data'
 
 const TAB_LABELS: Array<[Tab, string]> = [
   ['start', 'Przebieg projektu'],
   ['sprawy', 'Sprawy bieżące'],
   ['briefs', 'Ankiety i dostęp'],
+  ['permissions', 'Uprawnienia'],
   ['podglad', 'Podgląd strony'],
   ['profil', 'Profil firmy'],
   ['media', 'Baza mediów'],
@@ -51,7 +53,7 @@ export default function ClientDetail() {
   const [client, setClient] = useState<Client | null>(null)
   const [briefs, setBriefs] = useState<Brief[] | null>(null)
   const [params] = useSearchParams()
-  const [tab, setTab] = useState<Tab>(params.get('sprawa') ? 'sprawy' : 'start')
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'permissions' ? 'permissions' : params.get('sprawa') ? 'sprawy' : 'start')
   const [unread, setUnread] = useState(0)
   const [caseDot, setCaseDot] = useState(0)
   useEffect(() => {
@@ -112,6 +114,7 @@ export default function ClientDetail() {
         ))}
       </div>
 
+      {tab === 'permissions' && <Permissions key={client.id} client={client} />}
       {tab === 'briefs' && <BriefsTab client={client} briefs={briefs} reload={reload} />}
       {tab === 'start' && <Start client={client} briefs={briefs} isAdmin templates={TEMPLATES.map((t) => ({ key: t.key, title: t.title }))} onBriefsChanged={reload} onGo={(t) => setTab(t === 'start' ? 'start' : (t as Tab))} />}
       {tab === 'sprawy' && <Cases client={client} isAdmin />}
@@ -187,11 +190,11 @@ function BriefsTab({ client, briefs, reload }: { client: Client; briefs: Brief[]
       <aside className="stack">
         <div className="card" style={{ padding: 20 }}>
           <div className="eyebrow">Dostęp klienta</div>
-          <h3 style={{ fontSize: 20, margin: '8px 0 6px', color: 'var(--ink)' }}>Konto do wypełniania ankiet</h3>
+          <h3 style={{ fontSize: 20, margin: '8px 0 6px', color: 'var(--ink)' }}>Główne konto klienta</h3>
           {client.user_id ? (
             <>
               <p className="muted" style={{ fontSize: 14, marginTop: 0 }}>
-                Klient loguje się adresem <strong style={{ color: 'var(--ink)' }}>{client.login_email}</strong> i widzi tylko swoje ankiety.
+                Klient loguje się adresem <strong style={{ color: 'var(--ink)' }}>{client.login_email}</strong> zgodnie z ustawieniami w zakładce „Uprawnienia”.
               </p>
               <div className="row">
                 <button className="btn btn-sm" onClick={() => setAccess('password')}>
