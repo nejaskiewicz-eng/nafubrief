@@ -118,7 +118,7 @@ export default function Assigned({ client, email }: { client: Client; email: str
   }
   const list = (title: string, items: Item[] | null, kind: string) =>
     items?.length ? (
-      <section className="card">
+      <section id={kind} className="card">
         <h2>{title}</h2>
         {items.map((i, n) => (
           <article key={i.id || n} style={{ paddingBlock: 12, borderTop: '1px solid #ddd' }}>
@@ -190,19 +190,25 @@ export default function Assigned({ client, email }: { client: Client; email: str
       {data && (
         <>
           {!data.rights.length && <p>To konto nie ma jeszcze przypisanych materiałów. Skontaktuj się z NAFU Design.</p>}
-          {list('Harmonogram', data.plan, 'plan')}
+          {!!data.docs?.length && !!data.briefs?.length && (
+            <nav className="row" aria-label="Przejdź do sekcji">
+              <a className="btn btn-sm" href="#doc">Dokumenty</a>
+              <a className="btn btn-sm" href="#ankiety">Ankiety</a>
+              {!!data.plan?.length && <a className="btn btn-sm" href="#plan">Harmonogram</a>}
+            </nav>
+          )}
           {list('Zadania', data.tasks, 'task')}
           {!!data.briefs?.length && (
-            <section className="card">
+            <section id="ankiety" className="card">
               <h2>Ankiety</h2>
               {data.briefs.map((b) =>
                 can('fill:' + b.id) && b.status !== 'submitted' ? (
                   <p key={b.id}>
-                    <Link to={home + '/' + b.slug}>{b.title} · Wypełnij</Link>
+                    <Link to={home + '/' + b.slug}>{b.title} · {b.status === 'in_progress' ? 'Kontynuuj' : 'Wypełnij'}</Link>
                   </p>
                 ) : (
                   <details key={b.id} open={b.slug === brief}>
-                    <summary>{b.title} · Podgląd</summary>
+                    <summary>{b.title} · {b.status === 'submitted' ? 'Wysłano. Zobacz odpowiedzi' : 'Podgląd'}</summary>
                     <div style={{ whiteSpace: 'pre-wrap' }}>
                       {briefToMarkdown(b.title, b.schema, b.answers, { includeEmpty: true })}
                     </div>
@@ -213,6 +219,8 @@ export default function Assigned({ client, email }: { client: Client; email: str
           )}
           {list('Podglądy', data.reviews, 'review')}
           {list('Dokumenty', data.docs, 'doc')}
+          {!!data.docs?.length && !!data.briefs?.length && <a href="#ankiety">Wróć do ankiet</a>}
+          {list('Harmonogram', data.plan, 'plan')}
           {(!!media?.length || can('upload')) && (
             <section className="card">
               <h2>Materiały</h2>

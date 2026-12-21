@@ -14,6 +14,8 @@ export interface MatrixRow {
 }
 
 export interface RepeaterField {
+  required?: boolean
+  email?: boolean
   id: string
   label: string
   type: 'text' | 'textarea'

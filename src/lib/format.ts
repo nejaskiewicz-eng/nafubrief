@@ -12,9 +12,19 @@ export function isVisible(q: Question, answers: Answers, schema: SurveySchema): 
   return v === q.showIf.value
 }
 
+export function validEntry(field: NonNullable<Question['fields']>[number], value?: string) {
+  const text = value?.trim() ?? ''
+  if (!text) return !field.required
+  return !field.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)
+}
+
 export function isAnswered(q: Question, answers: Answers): boolean {
   const v = answers[q.id]
   if (v == null) return false
+  if (q.type === 'repeater' && q.fields?.some(f => f.required)) {
+    return Array.isArray(v) && v.length > 0 && v.every(row =>
+      typeof row === 'object' && row !== null && q.fields!.every(f => validEntry(f, row[f.id])))
+  }
   if (typeof v === 'string') return v.trim().length > 0
   if (Array.isArray(v)) {
     if (q.type === 'repeater') return (v as Array<Record<string, string>>).some((row) => Object.values(row).some((x) => x?.trim()))

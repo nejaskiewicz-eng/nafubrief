@@ -1,5 +1,5 @@
 import type { AnswerValue, Answers, Question } from '../lib/types'
-import { otherKey } from '../lib/format'
+import { otherKey, validEntry } from '../lib/format'
 import { Check, Icon } from './ui'
 
 interface Props {
@@ -199,7 +199,7 @@ function Repeater({ q, value, onChange }: { q: Question; value: Array<Record<str
         <div className="rep-item" key={i}>
           <div className="rep-head">
             <span>
-              {q.itemLabel ?? 'Pozycja'} {i + 1}
+              {q.itemLabel === 'osobę' ? 'Osoba' : q.itemLabel ?? 'Pozycja'} {i + 1}
             </span>
             {items.length > 1 && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(q.id, items.filter((_, j) => j !== i))}>
@@ -209,12 +209,13 @@ function Repeater({ q, value, onChange }: { q: Question; value: Array<Record<str
           </div>
           {(q.fields ?? []).map((f) => (
             <label className="field" key={f.id}>
-              <span className="label">{f.label}</span>
+              <span className="label">{f.label}{f.required && <span className="req"> *</span>}</span>
               {f.type === 'textarea' ? (
                 <textarea className="textarea" style={{ minHeight: 80 }} value={it[f.id] ?? ''} onChange={(e) => set(i, f.id, e.target.value)} />
               ) : (
-                <input className="input" value={it[f.id] ?? ''} onChange={(e) => set(i, f.id, e.target.value)} />
+                <input type={f.email ? 'email' : 'text'} className="input" value={it[f.id] ?? ''} onChange={(e) => set(i, f.id, e.target.value)} />
               )}
+              {f.required && !validEntry(f,it[f.id]) && <small className="muted">{f.email ? 'Podaj poprawny adres e-mail.' : 'Pole wymagane'}</small>}
             </label>
           ))}
         </div>
