@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useLocation } from 'react-router-dom'
 import { api, sb } from '../../lib/api'
 import { briefToMarkdown } from '../../lib/format'
 import { renderMarkdown } from '../../lib/markdown'
 import type { PublicBrief, Client } from '../../lib/types'
 import { AccountBar, BriefForm } from './BriefForm'
-import { Loading } from '../../components/ui'
+import { ClientChrome } from './ClientArea'
+import { surveyProgress } from '../../lib/format'
+import { Loading, CONTACT } from '../../components/ui'
 
 type Item = {
   id: string
@@ -30,7 +32,11 @@ type Data = {
   tasks: Item[] | null
 }
 export default function Assigned({ client, email, preview }: { client: Client; email: string; preview: boolean }) {
+  const { hash } = useLocation()
   const { brief } = useParams()
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [brief, hash])
   const [data, set] = useState<Data>(),
     [message, notify] = useState(''),
     [busy, lock] = useState(false)
@@ -76,13 +82,22 @@ export default function Assigned({ client, email, preview }: { client: Client; e
           Wróć do projektu
         </Link>
         <BriefForm
-          key={form.id}
+          key={form.id + hash}
+          initialSection={
+            form.schema.onboarding && hash === '#zespol'
+              ? form.schema.sections.find((s) => s.questions.some((q) => q.type === 'repeater'))?.id
+              : undefined
+          }
           urgent={!!form.schema.onboarding}
           mode={preview ? 'preview' : 'fill'}
           data={{ ...form, own_title: true, client_name: client.company || client.name }}
           backHref={home}
           account={<AccountBar email={email} />}
-          saver={preview ? undefined : { id: (client.user_id || email) + '-' + form.id, save: (a, s) => api.saveMyBrief(form.id, a, s) }}
+          saver={
+            preview
+              ? undefined
+              : { id: (client.user_id || email) + '-' + form.id, save: (a, s) => api.saveMyBrief(form.id, a, s) }
+          }
         />
       </>
     )
@@ -141,7 +156,7 @@ export default function Assigned({ client, email, preview }: { client: Client; e
                 <input
                   type="checkbox"
                   checked={i.done}
-                  disabled={busy || !can('done:' + i.id)}
+                  disabled={preview || busy || !can('done:' + i.id)}
                   onChange={() => perform(() => act('done', i.id, i.done ? 'no' : 'yes'))}
                 />{' '}
                 Wykonane
@@ -153,7 +168,7 @@ export default function Assigned({ client, email, preview }: { client: Client; e
                 {i.comments?.map((t, j) => (
                   <p key={j}>{t}</p>
                 ))}
-                {can('comment:' + i.id) && (
+                {!preview && can('comment:' + i.id) && (
                   <form
                     onSubmit={(e) => {
                       e.preventDefault()
@@ -179,6 +194,375 @@ export default function Assigned({ client, email, preview }: { client: Client; e
       </section>
     ) : null
   const media = data?.files?.filter((f) => can('file:' + f.id))
+  const surveys = (
+    <>
+      {' '}
+      {!!data?.briefs?.length && (
+        <section id="ankiety" className="card">
+          <h2>{guide ? 'Kroki 2 do 4. Ankieta' : 'Ankiety'}</h2>
+          {start && start.status !== 'submitted' && (
+            <p>
+              Proszę przygotować dane do umów, kontakt na stronę oraz imiona, nazwiska, adresy e-mail i zakres
+              obowiązków członków zespołu. Proszę nie wpisywać haseł.
+            </p>
+          )}
+          {data.briefs.map((b) =>
+            can('fill:' + b.id) && b.status !== 'submitted' ? (
+              <p key={b.id}>
+                <Link className={b === start ? 'btn btn-primary' : undefined} to={home + '/' + b.slug}>
+                  {b === start ? '' : b.title + ' · '}{' '}
+                  {b.status === 'in_progress' ? 'Kontynuuj ankietę' : 'Rozpocznij ankietę'}
+                </Link>
+              </p>
+            ) : (
+              <details key={b.id} open={b.slug === brief}>
+                <summary>
+                  {b.title} · {b.status === 'submitted' ? 'Wysłano. Zobacz odpowiedzi' : 'Podgląd'}
+                </summary>
+                <div style={{ whiteSpace: 'pre-wrap' }}>
+                  {briefToMarkdown(b.title, b.schema, b.answers, { includeEmpty: true })}
+                </div>
+              </details>
+            ),
+          )}
+        </section>
+      )}
+    </>
+  )
+  const materials = (
+    <>
+      {' '}
+      {(!!media?.length || can('upload')) && (
+        <section className="card">
+          <h2>Materiały</h2>
+          {media?.map((f) => (
+            <p key={f.id}>{fileButton(f)}</p>
+          ))}
+          {!preview && can('upload') && (
+            <label>
+              Prześlij plik do projektu
+              <input
+                type="file"
+                disabled={busy}
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ''
+                  if (!f) return
+                  void perform(async () => {
+                    if (f.name.length > 255) throw new Error('Skróć nazwę pliku.')
+                    const id = crypto.randomUUID()
+                    const { error } = await sb()
+                      .storage.from('client-files')
+                      .upload([client.id, 'media', client.user_id, id].join('/'), f)
+                    if (error) throw error
+                    await act('upload', id, f.name)
+                  })
+                }}
+              />
+            </label>
+          )}
+        </section>
+      )}
+    </>
+  )
+  if (data && guide && start) {
+    const sections: Array<[string, string]> = [['', 'Pulpit']]
+    if (offer) sections.push(['projekt', guide.project], ['oferta', 'Oferta i kosztorys'])
+    if (data.plan?.length) sections.push(['plan', 'Harmonogram'])
+    sections.push(['ankiety', 'Ankiety'], ['doc', 'Umowy i dokumenty'])
+    if (offer) sections.push(['rozliczenia', 'Rozliczenia'])
+    sections.push(
+      ['zespol', 'Zespół i uprawnienia'],
+      ['media', 'Materiały i podglądy'],
+      ['wiadomosci', 'Wiadomości'],
+      ['konto', 'Moje konto'],
+    )
+    const tab = sections.find(([key]) => key === hash.slice(1))?.[0] ?? ''
+    const sent = start.status === 'submitted'
+    const progress = surveyProgress(start.schema, start.answers ?? {})
+    const chapters = offer?.text?.split(/^## /m).filter(Boolean) ?? []
+    const excerpt = (body: string) => (
+      <div className="owner-copy" dangerouslySetInnerHTML={{ __html: renderMarkdown(body) }} />
+    )
+    const people = start.schema.sections.flatMap((s) => s.questions).find((q) => q.type === 'repeater')
+    const rows = people && start.answers?.[people.id]
+    const deadlines = (
+      <section className="card stack">
+        <h2>Zapowiedź na WordPressie</h2>
+        {guide.dates.map((date) => (
+          <p key={date}>{date}</p>
+        ))}
+      </section>
+    )
+    return (
+      <ClientChrome client={client} email={email} sections={sections}>
+        <div className="ws owner-space">
+          {message && <div role="status">{message}</div>}
+          {tab === '' && (
+            <>
+              <section className="card stack">
+                <div className="eyebrow">{guide.project}</div>
+                <h2 style={{ fontSize: 'clamp(26px,4vw,42px)' }}>{guide.greeting}</h2>
+                <p>
+                  Witam w przestrzeni projektowej {guide.project}. Przygotowałam dla Pani ofertę, harmonogram i jedną
+                  ankietę.
+                </p>
+                <div className="owner-status">
+                  <strong>
+                    {sent ? 'Ankieta wysłana' : progress.done ? 'Ankieta w trakcie' : 'Pilne · Decyzje na start'}
+                  </strong>
+                  <span>
+                    Uzupełnione pytania: {progress.done} z {progress.total}
+                  </span>
+                  <progress max={progress.total || 1} value={progress.done} />
+                </div>
+                {!sent && (
+                  <ol style={{ lineHeight: 1.65, paddingLeft: 22 }}>
+                    <li>Zapoznanie się z koncepcją i ofertą.</li>
+                    <li>Decyzja o zakresie prac i kosztach lub zgłoszenie uwag.</li>
+                    <li>Przekazanie informacji do pilnej aktualizacji strony na WordPressie.</li>
+                    <li>Wskazanie osób z zespołu, ich obowiązków i uprawnień.</li>
+                  </ol>
+                )}
+                <p>
+                  {sent
+                    ? 'Dziękuję za odpowiedzi. Sprawdzę ustalenia i skontaktuję się ze wskazanymi osobami.'
+                    : 'Kroki 2 do 4 są w jednej ankiecie. Po jej wysłaniu przejmę koordynację prac z wyznaczonymi osobami.'}{' '}
+                  Obie umowy przekażę osobno do podpisu.
+                </p>
+                <div className="row">
+                  {offer && (
+                    <a className="btn btn-primary" href="#oferta">
+                      Krok 1. Oferta
+                    </a>
+                  )}
+                  <a className="btn" href="#ankiety">
+                    Ankieta
+                  </a>
+                  {!!data?.plan?.length && (
+                    <a className="btn" href="#plan">
+                      Harmonogram
+                    </a>
+                  )}
+                </div>
+              </section>
+
+              {deadlines}
+              {list('Zadania', data.tasks, 'task')}
+            </>
+          )}
+          {tab === 'projekt' && offer && (
+            <section className="card stack">
+              <h2>Koncepcja projektu</h2>
+              {excerpt((chapters[0] ?? '').split('### ')[0].split('\n').slice(1).join('\n'))}
+              <div className="owner-story">
+                {chapters[0]
+                  ?.split('### ')
+                  .slice(1, 4)
+                  .map((part, i) => (
+                    <article key={part}>
+                      <strong>0{i + 1}</strong>
+                      {excerpt('### ' + part)}
+                    </article>
+                  ))}
+              </div>
+              {chapters[2] && excerpt('## ' + chapters[2])}
+              <div>
+                <a className="btn btn-primary" href="#oferta">
+                  Oferta i kosztorys
+                </a>
+              </div>
+            </section>
+          )}
+          {tab === 'oferta' && (
+            <>
+              {offer && (
+                <section className="card stack">
+                  <h2>1. Koncepcja i oferta</h2>
+                  <p>{start.schema.sections[0]?.description}</p>
+                  <h3>Terminy zapowiedzi na WordPressie</h3>
+                  {guide.dates.map((d) => (
+                    <div key={d}>{d}</div>
+                  ))}
+                  {offer.text && (
+                    <>
+                      <details>
+                        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Czytaj pełną ofertę</summary>
+                        <div
+                          style={{ lineHeight: 1.65 }}
+                          dangerouslySetInnerHTML={{
+                            __html: renderMarkdown(offer.text.replace('na stronie 2', 'w części „Tym razem o nas”')),
+                          }}
+                        />
+                      </details>
+                      <div>
+                        <button
+                          className="btn"
+                          disabled={busy}
+                          onClick={() =>
+                            perform(async () => (await import('./offerPdf')).offerPdf(offer.title, offer.text!))
+                          }
+                        >
+                          Pobierz ofertę PDF
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  {offer.file && fileButton(data?.files?.find((f) => f.id === offer.file))}
+                  <div className="row">
+                    <a className="btn btn-primary" href="#ankiety">
+                      {sent ? 'Zobacz odpowiedzi' : 'Przejdź do ankiety'}
+                    </a>
+                    <a href="#rozliczenia">Rozliczenia</a>
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+          {tab === 'plan' && (
+            <>
+              {deadlines}
+              {list('Harmonogram projektu', data.plan, 'plan')}
+            </>
+          )}
+          {tab === 'ankiety' && surveys}
+          {tab === 'doc' && (
+            <>
+              <section className="card stack">
+                <h2>Umowy i dokumenty</h2>
+                {offer && <a href="#oferta">{offer.title} · podgląd i PDF</a>}
+                {!otherDocs.length && (
+                  <p>
+                    Umowę o wykonanie strony i umowę powierzenia przekażę osobno do podpisu. Wysłanie ankiety nie
+                    zastępuje podpisania umów.
+                  </p>
+                )}
+              </section>
+              {list('Udostępnione dokumenty', otherDocs, 'doc')}
+            </>
+          )}
+          {tab === 'rozliczenia' && offer && (
+            <section className="card stack">
+              <h2>Rozliczenia</h2>
+              <p>{start.schema.sections[0]?.description}</p>
+              {chapters
+                .find((c) => c.startsWith('Plan i budżet'))
+                ?.split('### ')
+                .slice(1, 4)
+                .map((c) => (
+                  <article key={c}>{excerpt('### ' + c)}</article>
+                ))}
+              <p>To harmonogram płatności. Potwierdzenia wpłat i faktury przekażę na adres wskazany w ankiecie.</p>
+              <a href="#ankiety">Dane do faktury w ankiecie</a>
+            </section>
+          )}
+          {tab === 'zespol' && (
+            <section className="card stack">
+              <h2>Zespół i uprawnienia</h2>
+              <p>
+                W części 4 proszę podać imię, nazwisko, służbowy e-mail i zakres współpracy każdej osoby. W części 5
+                ustalimy dostęp osoby odpowiedzialnej za oprawę wizualną.
+              </p>
+              <p>
+                Wskazanie osoby nie tworzy konta. Uprawnienia nadaję osobno po ustaleniu zakresu. Oferta i rozliczenia
+                pozostają domyślnie prywatne.
+              </p>
+              {Array.isArray(rows) &&
+                rows.map(
+                  (row, i) =>
+                    typeof row === 'object' && (
+                      <article key={i}>
+                        <h3>
+                          {row.f0} {row.f1}
+                        </h3>
+                        {people?.fields?.slice(2).map(
+                          (f) =>
+                            row[f.id] && (
+                              <p key={f.id}>
+                                <strong>{f.label}</strong>
+                                <br />
+                                {row[f.id]}
+                              </p>
+                            ),
+                        )}
+                      </article>
+                    ),
+                )}
+              <div>
+                {!sent && can('fill:' + start.id) ? (
+                  <Link className="btn btn-primary" to={home + '/' + start.slug + '#zespol'}>
+                    Przejdź do danych zespołu
+                  </Link>
+                ) : (
+                  <a href="#ankiety">Zobacz ankietę</a>
+                )}
+              </div>
+            </section>
+          )}
+          {tab === 'media' && (
+            <>
+              <section className="card stack">
+                <h2>Materiały i podglądy</h2>
+                {!media?.length && !data.reviews?.length && (
+                  <p>
+                    Nie ma jeszcze udostępnionych materiałów ani podglądów. Najpierw z zespołem wybierzemy realizacje z
+                    archiwum. Moodboard i zdjęcia z nowej sesji dołączą później.
+                  </p>
+                )}
+                <a href="#plan">Etapy projektu</a>
+              </section>
+              {materials}
+              {list('Podglądy', data.reviews, 'review')}
+            </>
+          )}
+          {tab === 'wiadomosci' && (
+            <section className="card stack">
+              <h2>Wiadomości</h2>
+              <p>Kontakt bezpośredni z Natalią Jaśkiewicz · NAFU Design</p>
+              <p>
+                Na tym koncie korespondencja odbywa się przez e-mail. Przycisk otworzy nową wiadomość w programie
+                pocztowym.
+              </p>
+              <div className="row">
+                <a
+                  className="btn btn-primary"
+                  href={'mailto:' + CONTACT.email + '?subject=' + encodeURIComponent(guide.project)}
+                >
+                  Napisz e-mail
+                </a>
+                <a href={CONTACT.phoneHref}>{CONTACT.phone}</a>
+              </div>
+              <span>{CONTACT.email}</span>
+            </section>
+          )}
+          {tab === 'konto' && (
+            <section className="card stack">
+              <h2>Moje konto</h2>
+              <h3>{client.name}</h3>
+              <span>
+                {client.company} · {email}
+              </span>
+              <p>Hasło można zmienić przyciskiem „Zmień hasło” w nagłówku.</p>
+              <h3>Zakres dostępu</h3>
+              <ul>
+                {data.plan?.length ? <li>Harmonogram projektu</li> : null}
+                {data.docs?.map((d) => (
+                  <li key={d.id}>{d.title} · odczyt</li>
+                ))}
+                {data.briefs?.map((b) => (
+                  <li key={b.id}>
+                    {b.title} ·{' '}
+                    {b.status === 'submitted' ? 'wysłano' : can('fill:' + b.id) ? 'odczyt i wypełnianie' : 'odczyt'}
+                  </li>
+                ))}
+              </ul>
+              <a href="#zespol">Ustalenia dotyczące zespołu</a>
+            </section>
+          )}
+        </div>
+      </ClientChrome>
+    )
+  }
   return (
     <main className="wrap perm stack" style={{ paddingBlock: 32 }}>
       <div
@@ -190,84 +574,11 @@ export default function Assigned({ client, email, preview }: { client: Client; e
         </Link>
         <AccountBar email={email} />
       </div>
-      {guide && start ? (
-        <>
-          <section className="card stack">
-            <div className="eyebrow">{guide.project}</div>
-            <h1 style={{ fontSize: 'clamp(26px,4vw,42px)' }}>{guide.greeting}</h1>
-            <p>
-              Witam w przestrzeni projektowej {guide.project}. Przygotowałam dla Pani ofertę, harmonogram i jedną
-              ankietę.
-            </p>
-            <ol style={{ lineHeight: 1.65, paddingLeft: 22 }}>
-              <li>Zapoznanie się z koncepcją i ofertą.</li>
-              <li>Decyzja o zakresie prac i kosztach lub zgłoszenie uwag.</li>
-              <li>Przekazanie informacji do pilnej aktualizacji strony na WordPressie.</li>
-              <li>Wskazanie osób z zespołu, ich obowiązków i uprawnień.</li>
-            </ol>
-            <p>
-              Kroki 2 do 4 są w jednej ankiecie. Po jej wysłaniu przejmę koordynację prac z wyznaczonymi osobami. Obie
-              umowy przekażę osobno do podpisu.
-            </p>
-            <div className="row">
-              {offer && (
-                <a className="btn btn-primary" href="#oferta">
-                  Krok 1. Oferta
-                </a>
-              )}
-              <a className="btn" href="#ankiety">
-                Ankieta
-              </a>
-              {!!data?.plan?.length && (
-                <a className="btn" href="#plan">
-                  Harmonogram
-                </a>
-              )}
-            </div>
-          </section>
-          {offer && (
-            <section id="oferta" className="card stack">
-              <h2>1. Koncepcja i oferta</h2>
-              <p>{start.schema.sections[0]?.description}</p>
-              <h3>Terminy zapowiedzi na WordPressie</h3>
-              {guide.dates.map((d) => (
-                <div key={d}>{d}</div>
-              ))}
-              {offer.text && (
-                <>
-                  <details>
-                    <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Czytaj pełną ofertę</summary>
-                    <div
-                      style={{ lineHeight: 1.65 }}
-                      dangerouslySetInnerHTML={{
-                        __html: renderMarkdown(offer.text.replace('na stronie 2', 'w części „Tym razem o nas”')),
-                      }}
-                    />
-                  </details>
-                  <div>
-                    <button
-                      className="btn"
-                      disabled={busy}
-                      onClick={() =>
-                        perform(async () => (await import('./offerPdf')).offerPdf(offer.title, offer.text!))
-                      }
-                    >
-                      Pobierz ofertę PDF
-                    </button>
-                  </div>
-                </>
-              )}
-              {offer.file && fileButton(data?.files?.find((f) => f.id === offer.file))}
-            </section>
-          )}
-        </>
-      ) : (
-        data && (
-          <div>
-            <small>Udostępnione dla Ciebie</small>
-            <h1>{client.company || client.name}</h1>
-          </div>
-        )
+      {data && (
+        <div>
+          <small>Udostępnione dla Ciebie</small>
+          <h1>{client.company || client.name}</h1>
+        </div>
       )}
       <div role="status">{message}</div>
       {!data && !message && <Loading />}
@@ -290,71 +601,12 @@ export default function Assigned({ client, email, preview }: { client: Client; e
             </nav>
           )}
           {list('Zadania', data.tasks, 'task')}
-          {!!data.briefs?.length && (
-            <section id="ankiety" className="card">
-              <h2>{guide ? 'Kroki 2 do 4. Ankieta' : 'Ankiety'}</h2>
-              {start && start.status !== 'submitted' && (
-                <p>
-                  Proszę przygotować dane do umów, kontakt na stronę oraz imiona, nazwiska, adresy e-mail i zakres
-                  obowiązków członków zespołu. Proszę nie wpisywać haseł.
-                </p>
-              )}
-              {data.briefs.map((b) =>
-                can('fill:' + b.id) && b.status !== 'submitted' ? (
-                  <p key={b.id}>
-                    <Link className={b === start ? 'btn btn-primary' : undefined} to={home + '/' + b.slug}>
-                      {b === start ? '' : b.title + ' · '}{' '}
-                      {b.status === 'in_progress' ? 'Kontynuuj ankietę' : 'Rozpocznij ankietę'}
-                    </Link>
-                  </p>
-                ) : (
-                  <details key={b.id} open={b.slug === brief}>
-                    <summary>
-                      {b.title} · {b.status === 'submitted' ? 'Wysłano. Zobacz odpowiedzi' : 'Podgląd'}
-                    </summary>
-                    <div style={{ whiteSpace: 'pre-wrap' }}>
-                      {briefToMarkdown(b.title, b.schema, b.answers, { includeEmpty: true })}
-                    </div>
-                  </details>
-                ),
-              )}
-            </section>
-          )}
+          {surveys}
           {list('Podglądy', data.reviews, 'review')}
           {list('Dokumenty', otherDocs, 'doc')}
           {!!otherDocs.length && !!data.briefs?.length && <a href="#ankiety">Wróć do ankiet</a>}
           {list('Harmonogram', data.plan, 'plan')}
-          {(!!media?.length || can('upload')) && (
-            <section className="card">
-              <h2>Materiały</h2>
-              {media?.map((f) => (
-                <p key={f.id}>{fileButton(f)}</p>
-              ))}
-              {can('upload') && (
-                <label>
-                  Prześlij plik do projektu
-                  <input
-                    type="file"
-                    disabled={busy}
-                    onChange={(e) => {
-                      const f = e.target.files?.[0]
-                      e.target.value = ''
-                      if (!f) return
-                      void perform(async () => {
-                        if (f.name.length > 255) throw new Error('Skróć nazwę pliku.')
-                        const id = crypto.randomUUID()
-                        const { error } = await sb()
-                          .storage.from('client-files')
-                          .upload([client.id, 'media', client.user_id, id].join('/'), f)
-                        if (error) throw error
-                        await act('upload', id, f.name)
-                      })
-                    }}
-                  />
-                </label>
-              )}
-            </section>
-          )}
+          {materials}
         </>
       )}
     </main>

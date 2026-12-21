@@ -85,15 +85,17 @@ const TABS: Array<[string, string]> = [
 ]
 
 /** Nagłówek z zakładkami dla zalogowanego klienta */
-export function ClientChrome({ children, email, client }: { children: ReactNode; email: string; client: Client }) {
+export function ClientChrome({ children, email, client, sections }: { sections?: Array<[string,string]>; children: ReactNode; email: string; client: Client }) {
   const [unread, setUnread] = useState(0)
   const [caseDot, setCaseDot] = useState(0)
   const loc = useLocation()
   const [menu, setMenu] = useState(false)
-  const section = loc.pathname.split('/')[2] ?? ''
-  const current = TABS.find(([p]) => p === section) ?? TABS[0]
-  useEffect(() => setMenu(false), [loc.pathname])
+  const tabs=sections ?? TABS
+  const section = sections ? loc.hash.slice(1) : loc.pathname.split('/')[2] ?? ''
+  const current = tabs.find(([p]) => p === section) ?? tabs[0]
+  useEffect(() => setMenu(false), [loc.pathname,loc.hash])
   useEffect(() => {
+    if(client.scoped) return
     unreadCount(client.id, false).then(setUnread).catch(() => {})
     caseUnread(client.id, false)
       .then((m) => setCaseDot(Object.values(m).reduce((a, b) => a + b, 0)))
@@ -122,13 +124,15 @@ export function ClientChrome({ children, email, client }: { children: ReactNode;
                 <i />
               </span>
               <span>
-                <small>Menu · {TABS.length} sekcji</small>
+                <small>Menu · {tabs.length} sekcji</small>
                 {current[1]}
               </span>
               {unread > 0 && current[0] !== 'wiadomosci' && <span className="dotn">{unread}</span>}
             </button>
             <div className="cz-tabs">
-              {TABS.map(([path, label]) => (
+              {tabs.map(([path, label]) => sections ? (
+                <Link key={path} to={'/'+client.slug+(path?'#'+path:'')} className={current[0]===path?'active':''} aria-current={current[0]===path?'page':undefined} onClick={()=>setMenu(false)}>{label}</Link>
+              ) : (
                 <NavLink key={path} to={`/${client.slug}${path ? `/${path}` : ''}`} end>
                   {label}
                   {path === 'wiadomosci' && unread > 0 && <span className="dotn">{unread}</span>}
@@ -145,9 +149,9 @@ export function ClientChrome({ children, email, client }: { children: ReactNode;
           © {new Date().getFullYear()} NAFU Design · {CONTACT.names} · {CONTACT.city}
         </span>
         <span className="row">
-          <a href="/poradnik.pdf" target="_blank" rel="noopener">
+          {!sections && <a href="/poradnik.pdf" target="_blank" rel="noopener">
             Poradnik (PDF)
-          </a>
+          </a>}
           <a href={CONTACT.phoneHref}>{CONTACT.phone}</a>
           <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
         </span>

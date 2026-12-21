@@ -90,7 +90,9 @@ export function BriefForm({
   backHref,
   account,
   urgent,
+  initialSection,
 }: {
+  initialSection?: string
   data: PublicBrief
   urgent?: boolean
   /** fill: zalogowany klient; public: podgląd pytań bez logowania; preview: podgląd w panelu */
@@ -114,9 +116,9 @@ export function BriefForm({
     return data.answers ?? {}
   })
   const [stage, setStage] = useState<'welcome' | 'form' | 'done'>(
-    data.status === 'submitted' ? 'done' : Object.keys(data.answers ?? {}).length ? 'form' : 'welcome',
+    data.status === 'submitted' ? 'done' : initialSection || Object.keys(data.answers ?? {}).length ? 'form' : 'welcome',
   )
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useState(()=>Math.max(0,data.schema.sections.findIndex(s=>s.id===initialSection)))
   const [save, setSave] = useState<SaveState>('idle')
   const [errors, setErrors] = useState<Set<string>>(new Set())
   const [review, setReview] = useState(false)
