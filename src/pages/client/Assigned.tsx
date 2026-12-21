@@ -209,7 +209,7 @@ export default function Assigned({ client, email, preview }: { client: Client; e
           {start && start.status !== 'submitted' && (
             <p>
               {locked
-                ? 'Proszę przeczytać ofertę i obie umowy, przekazać decyzję i wybrać sposób fakturowania. Dane zespołu zostaną odblokowane po podpisaniu umów i uzgodnieniu warunków powierzenia.'
+                ? 'Proszę przeczytać ofertę i obie umowy, przekazać decyzję i potwierdzić dane do faktur. Dane zespołu zostaną odblokowane po podpisaniu umów i uzgodnieniu warunków powierzenia.'
                 : 'Proszę przygotować kontakt na stronę oraz imiona, nazwiska, adresy e-mail i zakres obowiązków członków zespołu.'}{' '}
               Proszę nie wpisywać haseł.
             </p>
@@ -349,7 +349,7 @@ export default function Assigned({ client, email, preview }: { client: Client; e
                 {!sent && (
                   <ol style={{ lineHeight: 1.65, paddingLeft: 22 }}>
                     <li>Zapoznanie się z koncepcją i ofertą.</li>
-                    <li>Decyzja o zakresie i kosztach, wybór sposobu fakturowania lub zgłoszenie uwag.</li>
+                    <li>Decyzja o zakresie i kosztach, potwierdzenie danych do faktur lub zgłoszenie uwag.</li>
                     <li>Podpisanie obu umów oraz uzgodnienie dostawców i zabezpieczeń.</li>
                     <li>Po odblokowaniu etapu 2 przekazanie informacji do WordPressa, danych zespołu i uprawnień.</li>
                   </ol>
@@ -515,16 +515,10 @@ export default function Assigned({ client, email, preview }: { client: Client; e
                   <article key={c}>{excerpt('### ' + c)}</article>
                 ))}
               <p>
-                Sposób fakturowania nie zmienia harmonogramu trzech wpłat. Numer rachunku znajduje się w § 5 umowy
+                Projekt rozliczamy etapami. Numer rachunku znajduje się w § 5 umowy
                 głównej.
               </p>
-              <p>
-                Preferencja fakturowania:{' '}
-                {typeof start.answers?.billing_preference === 'string'
-                  ? start.answers.billing_preference
-                  : 'do wskazania w etapie 1'}
-              </p>
-              <a href="#ankiety">Dane do faktury w ankiecie</a>
+              <a href="#ankiety">Dane do faktur w ankiecie</a>
             </section>
           )}
           {tab === 'zespol' && (

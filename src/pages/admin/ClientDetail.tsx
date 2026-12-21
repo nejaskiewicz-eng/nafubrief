@@ -161,7 +161,7 @@ function BriefsTab({ client, briefs, reload }: { client: Client; briefs: Brief[]
       <div className="stack">
         {live.map(b=>b.schema.onboarding?.pending?.length ? <div className="card stack" key={b.id}>
           <h3>Etap 2 · WordPress i zespół</h3>
-          <p>Po otrzymaniu decyzji proszę sprawdzić zakres, płatności i sposób fakturowania. Drugi etap można udostępnić dopiero po podpisaniu obu umów oraz uzgodnieniu zabezpieczeń, dostawców i retencji.</p>
+          <p>Po otrzymaniu decyzji proszę sprawdzić zakres, płatności i dane do faktur. Drugi etap można udostępnić dopiero po podpisaniu obu umów oraz uzgodnieniu zabezpieczeń, dostawców i retencji.</p>
           <button className="btn btn-primary" disabled={b.status!=='submitted'} onClick={async()=>{
             if(!window.confirm('Czy obie umowy zostały podpisane, a wykaz usług, zgody, zabezpieczenia i retencja są uzgodnione? Potwierdzenie otworzy dalsze części ankiety.')) return
             try {
