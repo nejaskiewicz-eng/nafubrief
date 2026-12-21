@@ -56,7 +56,9 @@ export default function ClientArea() {
   if (!ctx) return <Loading />
   // pierwsze logowanie albo hasło nadane przez administratorkę: najpierw własne hasło
   if (ctx.session?.role === 'client' && ctx.session.mustChangePassword) return <SetPassword onDone={load} />
-  if (ctx.mine?.scoped && ctx.session) return <Assigned key={ctx.mine.user_id} client={ctx.mine} email={ctx.session.email} />
+  if (ctx.mine?.scoped && ctx.session) return <>
+  {ctx.session.preview && <div className="preview-bar">Podgląd konta. Odpowiedzi nie będą zapisywane. Po sprawdzeniu proszę się wylogować.</div>}
+  <Assigned key={ctx.session.email} client={ctx.mine} email={ctx.session.email} preview={!!ctx.session.preview} /></>
   return (
     <>
       {ctx.session?.preview && (
@@ -201,10 +203,10 @@ function SetPassword({ onDone }: { onDone: () => Promise<void> }) {
         <img src="/brand/logo-outline.webp" alt="NAFU design" style={{ height: 56, width: 'auto', justifySelf: 'start' }} />
         <div>
           <div className="eyebrow">Pierwsze logowanie</div>
-          <h2>Ustaw własne hasło</h2>
+          <h2>Ustawienie własnego hasła</h2>
         </div>
         <p className="note" style={{ fontSize: 14.5, color: 'rgba(255,255,255,.8)' }}>
-          Hasło, które ode mnie dostałaś lub dostałeś, było tymczasowe. Ustaw teraz własne. Tylko Ty będziesz je znać.
+          Hasło tymczasowe służy wyłącznie do pierwszego logowania. Proszę ustawić nowe hasło, aby przejść do projektu.
         </p>
         <label className="field">
           <span className="label">Nowe hasło (co najmniej 8 znaków)</span>

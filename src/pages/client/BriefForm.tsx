@@ -225,7 +225,7 @@ export function BriefForm({
       window.scrollTo({ top: 0 })
     } catch {
       setSave('error')
-      alert('Nie udało się wysłać. Sprawdź połączenie z internetem i spróbuj ponownie. Twoje odpowiedzi są zapisane.')
+      alert('Nie udało się wysłać. Sprawdź połączenie z internetem i spróbuj ponownie. Odpowiedzi pozostały w formularzu.')
     } finally {
       setSending(false)
     }
@@ -295,8 +295,8 @@ export function BriefForm({
             })}
           </nav>
           <div className="f-help">
-            <strong>Masz pytanie?</strong>
-            <span>Zadzwoń lub napisz, pomogę.</span>
+            <strong>Potrzebna pomoc?</strong>
+            <span>Zapraszam do kontaktu.</span>
             <a href={CONTACT.phoneHref}>{CONTACT.phone}</a>
             <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
           </div>
@@ -308,6 +308,7 @@ export function BriefForm({
               Część {step + 1} z {sections.length}
             </div>
             <h2 id="sec-title">{section.title}</h2>
+            <p>* Pola wymagane do wysłania ankiety.</p>
             {section.description && <p>{section.description}</p>}
           </div>
           {visibleQs.map((q) => (
@@ -348,7 +349,7 @@ export function BriefForm({
           <div className="eyebrow">Ostatni krok</div>
           <h2 style={{ marginTop: 8 }}>Wysyłamy?</h2>
           <p className="muted">
-            Uzupełniono {progress.done} z {progress.total} pytań. Puste pola nie są problemem, omówimy je na rozmowie. Po wysłaniu odpowiedzi trafią do NAFU Design.
+            Uzupełniono {progress.done} z {progress.total} pytań. Wszystkie wymagane pola są uzupełnione. Po wysłaniu odpowiedzi trafią do NAFU Design.
           </p>
           <div className="review-list">
             {sections.map((s, i) => {
@@ -424,7 +425,7 @@ function Welcome({
             </span>
             {urgent && (
               <span className="wl-urgent">
-                Pilne: ta ankieta jest mi potrzebna jak najszybciej. Dziękuję, że wypełnisz ją w pierwszej kolejności.
+                Pilne. Proszę o możliwie szybkie przesłanie odpowiedzi.
               </span>
             )}
             <div className="wl-kicker">{data.own_title ? 'Ankieta' : data.title}</div>
@@ -459,7 +460,7 @@ function Welcome({
               <span className="wl-time">
                 <strong>ok. {minutes} min</strong>
                 <span>
-                  {sections.length} części · {count} pytań
+                  {sections.length} części · Liczba pytań: {count}
                 </span>
               </span>
             </div>
@@ -480,18 +481,18 @@ function Welcome({
         <section className="wl-steps wrap" aria-label="Jak to działa">
           <div className="wl-step">
             <span className="n">1</span>
-            <strong>Zaznaczasz</strong>
-            <span>Większość pytań to kliknięcia. Tam, gdzie warto, piszesz własnymi słowami.</span>
+            <strong>Odpowiedzi</strong>
+            <span>Pola oznaczone gwiazdką (*) są wymagane. Pozostałe można pominąć.</span>
           </div>
           <div className="wl-step">
             <span className="n">2</span>
-            <strong>Wracasz, kiedy chcesz</strong>
-            <span>Wszystko zapisuje się samo na Twoim koncie. Możesz przerwać i dokończyć później.</span>
+            <strong>Automatyczny zapis</strong>
+            <span>Po zalogowaniu odpowiedzi zapisują się na bieżąco. Do ankiety można wrócić później.</span>
           </div>
           <div className="wl-step">
             <span className="n">3</span>
-            <strong>Wysyłasz odpowiedzi</strong>
-            <span>{data.own_title ? 'Czego nie wiesz, zaznacz „Nie wiem” albo zostaw puste. Wrócimy do tego w rozmowie.' : 'Czego nie wiesz, zostaw puste. Omówimy to razem na spotkaniu.'}</span>
+            <strong>Wysyłka</strong>
+            <span>Na końcu proszę wybrać „Sprawdź i wyślij”, a następnie potwierdzić wysyłkę.</span>
           </div>
         </section>
 
@@ -527,13 +528,13 @@ function ThankYou({ data, backHref }: { data: PublicBrief; backHref?: string }) 
               Dziękuję<span className="accent">!</span>
             </h1>
             <p className="lead">
-              Twoje odpowiedzi „{data.title}” dotarły do NAFU Design. Przeanalizuję je i odezwę się z propozycjami.
-              {'\n\n'}Jeśli chcesz coś dopisać albo zmienić, zadzwoń lub napisz.
+              Odpowiedzi z ankiety „{data.title}” dotarły do NAFU Design. {data.schema.onboarding?'To wszystko na tym etapie. Sprawdzę ustalenia i skontaktuję się w sprawie dalszych prac.':'Przeanalizuję je i odezwę się z propozycjami.'}
+              {'\n\n'}W sprawie zmian proszę o telefon lub e-mail.
             </p>
             <div className="row">
               {backHref && (
                 <Link className="btn btn-primary" to={backHref}>
-                  Pozostałe ankiety
+                  Powrót do projektu
                 </Link>
               )}
               <a className="btn btn-outline-light" href={CONTACT.phoneHref}>
@@ -631,7 +632,7 @@ export function AccountBar({ email }: { email: string }) {
       </button>
       {open && (
         <Modal label="Zmień hasło" onClose={() => setOpen(false)}>
-          <div className="eyebrow">Twoje konto</div>
+          <div className="eyebrow">Ustawienia konta</div>
           <h2 style={{ marginTop: 8, marginBottom: 16 }}>Zmień hasło</h2>
           <div className="stack">
             <label className="field">

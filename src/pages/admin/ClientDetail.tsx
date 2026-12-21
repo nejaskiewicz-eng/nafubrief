@@ -521,10 +521,12 @@ NAFU Design
 ${CONTACT.phone}`
 }
 
-function ShareModal({ client, creds, onClose }: { client: Client; briefs: Brief[]; creds: { email: string; password: string } | null; onClose: () => void }) {
+function ShareModal({ client, creds, onClose, briefs }: { client: Client; briefs: Brief[]; creds: { email: string; password: string } | null; onClose: () => void }) {
   const toast = useToast()
+  const guide=briefs.find(b=>b.schema.onboarding)?.schema.onboarding
   const prefKey = `nafu-form-${client.id}`
   const [form, setForm] = useState<Form>(() => {
+    if(guide) return 'pani'
     try {
       return (localStorage.getItem(prefKey) as Form) || 'ty'
     } catch {
@@ -533,6 +535,7 @@ function ShareModal({ client, creds, onClose }: { client: Client; briefs: Brief[
   })
   const greetKey = (f: Form) => `nafu-greet-${client.id}-${f}`
   const defaultGreeting = (f: Form) => {
+    if(guide && f==='pani') return guide.greeting
     try {
       const saved = localStorage.getItem(greetKey(f))
       if (saved) return saved
@@ -546,6 +549,7 @@ function ShareModal({ client, creds, onClose }: { client: Client; briefs: Brief[
   }
   const [greeting, setGreeting] = useState(() => defaultGreeting(form))
   const compose = (f: Form, g: string) =>
+    guide ? [g, guide.invitation, 'Panel: '+loginLink()+'\nE-mail: '+(creds?.email || client.login_email || client.email || ''), creds ? 'Hasło tymczasowe: '+creds.password+'\nPrzy pierwszym logowaniu proszę ustawić własne hasło.' : '', 'Pozdrawiam serdecznie\nNatalia Jaśkiewicz\nNAFU Design\n'+CONTACT.phone].filter(Boolean).join('\n\n') :
     buildMessage({ form: f, greeting: g, hasAccount: !!client.user_id, creds, loginEmail: client.login_email, portal: portalLink(client) })
   const [message, setMessage] = useState(() => compose(form, greeting))
 
@@ -566,7 +570,7 @@ function ShareModal({ client, creds, onClose }: { client: Client; briefs: Brief[
     <Modal label="Wiadomość do klienta" onClose={onClose}>
       <div className="eyebrow">Wysyłka</div>
       <h2 style={{ marginTop: 8 }}>Wiadomość do klienta</h2>
-      <p className="muted" style={{ marginTop: 4 }}>Możesz ją jeszcze dowolnie zmienić. Do maila dołącz poradnik PDF.</p>
+      <p className="muted" style={{ marginTop: 4 }}>Możesz ją jeszcze dowolnie zmienić. {!guide && 'Do maila dołącz poradnik PDF.'}</p>
       {creds && (
         <p className="card" style={{ padding: '10px 14px', background: 'var(--warn-50)', borderColor: '#f4e0b4', fontSize: 14, margin: '0 0 12px' }}>
           Hasło widzisz tylko teraz, nie jest nigdzie zapisane. Skopiuj wiadomość przed zamknięciem okna.

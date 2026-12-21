@@ -58,9 +58,9 @@ export default function Login({ variant = 'admin' }: { variant?: 'admin' | 'clie
           {isClient ? (
             <>
               <h1>
-                Pierwszy krok do Twojej <em>nowej strony</em>
+                Pierwszy krok do <em>nowej strony</em>
               </h1>
-              <p>Zaloguj się, żeby wypełnić ankiety. Twoje odpowiedzi zapisują się na bieżąco i widzisz je tylko Ty i ja.</p>
+              <p>Po zalogowaniu dostępne będą materiały przypisane do konta. Odpowiedzi w ankietach zapisują się automatycznie.</p>
             </>
           ) : (
             <>

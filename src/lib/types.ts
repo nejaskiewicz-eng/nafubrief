@@ -50,6 +50,7 @@ export interface Section {
 }
 
 export interface SurveySchema {
+  onboarding?: { greeting:string; project:string; offer:string; dates:string[]; stages:Record<string,string>; invitation:string }
   sections: Section[]
 }
 

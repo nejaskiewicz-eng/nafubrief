@@ -104,7 +104,7 @@ function SingleChoice({ q, value, answers, onChange }: { q: Question; value?: st
         <input
           className="input other-input"
           autoFocus
-          placeholder="Wpisz swoją odpowiedź"
+          placeholder="Odpowiedź"
           value={(answers[otherKey(q.id)] as string) ?? ''}
           onChange={(e) => onChange(otherKey(q.id), e.target.value)}
         />
@@ -137,7 +137,7 @@ function MultiChoice({ q, value, answers, onChange }: { q: Question; value: stri
       {q.allowOther && (
         <input
           className="input other-input"
-          placeholder="Inne (wpisz, jeśli czegoś brakuje)"
+          placeholder="Inna odpowiedź"
           value={(answers[otherKey(q.id)] as string) ?? ''}
           onChange={(e) => onChange(otherKey(q.id), e.target.value)}
         />
@@ -215,7 +215,7 @@ function Repeater({ q, value, onChange }: { q: Question; value: Array<Record<str
               ) : (
                 <input type={f.email ? 'email' : 'text'} className="input" value={it[f.id] ?? ''} onChange={(e) => set(i, f.id, e.target.value)} />
               )}
-              {f.required && !validEntry(f,it[f.id]) && <small className="muted">{f.email ? 'Podaj poprawny adres e-mail.' : 'Pole wymagane'}</small>}
+              {f.required && !validEntry(f,it[f.id]) && <small className="muted">{f.email ? 'Wymagany poprawny adres e-mail.' : 'Pole wymagane'}</small>}
             </label>
           ))}
         </div>
