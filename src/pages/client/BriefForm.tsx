@@ -239,7 +239,7 @@ export function BriefForm({
 
   return (
     <>
-      {mode === 'preview' && <div className="demo-banner">Podgląd: tak ankietę zobaczy klient. Odpowiedzi nie są zapisywane.</div>}
+      {mode === "preview" && !account && <div className="demo-banner">Podgląd: tak ankietę zobaczy klient. Odpowiedzi nie są zapisywane.</div>}
       {mode === 'public' && <PublicBanner loginHref={loginHref} />}
       <header className="brand-band f-hero" ref={topRef}>
         <div className="wrap">
@@ -338,7 +338,7 @@ export function BriefForm({
             )
           ) : (
             <button className="btn btn-primary" onClick={() => go(step + 1)}>
-              Dalej: {sections[step + 1].title}
+              Dalej<span className="next-section">: {sections[step + 1].title}</span>
             </button>
           )}
         </div>
@@ -402,7 +402,7 @@ function Welcome({
 
   return (
     <>
-      {mode === 'preview' && <div className="demo-banner">Podgląd: tak ankietę zobaczy klient.</div>}
+      {mode === "preview" && !account && <div className="demo-banner">Podgląd: tak ankietę zobaczy klient.</div>}
       <div className="wl">
         <header className="wl-top wrap">
           <img src="/brand/logo-outline.webp" alt="NAFU design" className="logo" />
@@ -468,7 +468,7 @@ function Welcome({
               <img src="/brand/natalia.webp" alt="" />
               <span>
                 <strong>{CONTACT.names}</strong>
-                <span>NAFU Design. Jeśli coś jest niejasne, zadzwoń</span>
+                <span>NAFU Design. W razie pytań proszę o telefon</span>
               </span>
             </div>
           </div>

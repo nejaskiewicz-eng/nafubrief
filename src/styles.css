@@ -4469,3 +4469,15 @@ body.is-sorting * {
     gap: 0;
   }
 }
+
+/* Miejsce na plakietkę hostingu i dolny obszar bezpieczny telefonu. */
+.f-footer .wrap {
+  padding-bottom: max(62px, env(safe-area-inset-bottom));
+}
+.f-body {
+  padding-bottom: 168px;
+}
+@media (max-width: 860px) {
+  .f-footer .next-section, .f-footer .step { display: none; }
+  .f-footer .btn { padding-inline: 12px; white-space: normal; }
+}

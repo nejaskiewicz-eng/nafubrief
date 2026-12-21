@@ -77,11 +77,12 @@ export default function Assigned({ client, email, preview }: { client: Client; e
         </Link>
         <BriefForm
           key={form.id}
+          urgent={!!form.schema.onboarding}
           mode={preview ? 'preview' : 'fill'}
           data={{ ...form, own_title: true, client_name: client.company || client.name }}
           backHref={home}
           account={<AccountBar email={email} />}
-          saver={preview ? undefined : { id: email + '-' + form.id, save: (a, s) => api.saveMyBrief(form.id, a, s) }}
+          saver={preview ? undefined : { id: (client.user_id || email) + '-' + form.id, save: (a, s) => api.saveMyBrief(form.id, a, s) }}
         />
       </>
     )
