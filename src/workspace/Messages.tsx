@@ -1,8 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon, Spinner, fmtDate, useToast } from '../components/ui'
-import { listMessages, markRead, sendMessage, signedUrls, type Message } from '../lib/workspace'
+import { assignedChat, listMessages, markRead, sendMessage, signedUrls, type Message } from '../lib/workspace'
 
-export default function Messages({ clientId, isAdmin }: { clientId: string; isAdmin: boolean }) {
+export default function Messages({
+  clientId,
+  isAdmin,
+  scoped = false,
+  preview = false,
+}: {
+  scoped?: boolean
+  preview?: boolean
+  clientId: string
+  isAdmin: boolean
+}) {
   const toast = useToast()
   const [list, setList] = useState<Message[] | null>(null)
   const [body, setBody] = useState('')
@@ -13,8 +23,8 @@ export default function Messages({ clientId, isAdmin }: { clientId: string; isAd
 
   const load = useCallback(async () => {
     setList(await listMessages(clientId))
-    markRead(clientId, isAdmin).catch(() => {})
-  }, [clientId, isAdmin])
+    if (!preview) (scoped ? assignedChat(clientId) : markRead(clientId, isAdmin)).catch(() => {})
+  }, [clientId, isAdmin, scoped, preview])
 
   useEffect(() => {
     load().catch((e) => toast((e as Error).message))
@@ -27,10 +37,12 @@ export default function Messages({ clientId, isAdmin }: { clientId: string; isAd
   }, [list?.length])
 
   const send = async () => {
-    if (!body.trim() && !file) return
+    if (preview || busy || (!body.trim() && !file)) return
     setBusy(true)
     try {
-      await sendMessage(clientId, body.trim() || (file ? `Plik: ${file.name}` : ''), isAdmin, file ?? undefined)
+      const text = body.trim() || (file ? `Plik: ${file.name}` : '')
+      if (scoped) await assignedChat(clientId, text, file ?? undefined)
+      else await sendMessage(clientId, text, isAdmin, file ?? undefined)
       setBody('')
       setFile(null)
       await load()
@@ -56,7 +68,9 @@ export default function Messages({ clientId, isAdmin }: { clientId: string; isAd
         <div className="chat-list">
           {list.length === 0 && (
             <p className="muted" style={{ textAlign: 'center', padding: 24 }}>
-              {isAdmin ? 'Brak wiadomości. Napisz do klienta, np. z prośbą o materiały.' : 'Masz pytanie albo chcesz coś przekazać? Napisz tutaj, odpowiem najszybciej, jak to możliwe.'}
+              {isAdmin
+                ? 'Brak wiadomości. Napisz do klienta, np. z prośbą o materiały.'
+                : 'Tu można napisać bezpośrednio do mnie i załączyć plik. Odpowiem w tym samym wątku.'}
             </p>
           )}
           {list.map((m) => {
@@ -80,9 +94,15 @@ export default function Messages({ clientId, isAdmin }: { clientId: string; isAd
           })}
           <div ref={endRef} />
         </div>
+        {preview && (
+          <p className="muted" style={{ paddingInline: 16 }}>
+            Podgląd konta. Wysyłanie i potwierdzanie odczytu są wyłączone.
+          </p>
+        )}
         <div className="chat-input">
           <textarea
             className="textarea"
+            disabled={preview || busy}
             placeholder="Napisz wiadomość…"
             value={body}
             onChange={(e) => setBody(e.target.value)}
@@ -91,7 +111,7 @@ export default function Messages({ clientId, isAdmin }: { clientId: string; isAd
             }}
           />
           <div className="row">
-            <button className="btn btn-sm" onClick={() => fileInput.current?.click()}>
+            <button className="btn btn-sm" disabled={preview || busy} onClick={() => fileInput.current?.click()}>
               <Icon name="plus" size={15} /> {file ? file.name : 'Załącz plik'}
             </button>
             {file && (
@@ -100,7 +120,7 @@ export default function Messages({ clientId, isAdmin }: { clientId: string; isAd
               </button>
             )}
             <span className="spacer" />
-            <button className="btn btn-primary" onClick={send} disabled={busy || (!body.trim() && !file)}>
+            <button className="btn btn-primary" onClick={send} disabled={preview || busy || (!body.trim() && !file)}>
               {busy ? 'Wysyłam…' : 'Wyślij'}
             </button>
           </div>

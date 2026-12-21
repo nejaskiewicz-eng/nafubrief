@@ -330,3 +330,16 @@ export const fmtSize = (b: number | null) =>
       : b < 1024 * 1024 * 1024
         ? `${(b / 1024 / 1024).toFixed(1)} MB`
         : `${(b / 1024 / 1024 / 1024).toFixed(2)} GB`
+
+export async function assignedChat(clientId:string, body?:string, file?:File) {
+  let upload:string|null=null
+  if(file){
+    if(file.name.length>255) throw new Error('Nazwa pliku jest za długa.')
+    const {data,error}=await sb().auth.getUser()
+    if(error || !data.user) throw new Error('Sesja wygasła. Proszę zalogować się ponownie.')
+    upload=crypto.randomUUID()
+    const result=await sb().storage.from(BUCKET).upload([clientId,'message',data.user.id,upload].join('/'),file)
+    if(result.error) throw new Error(result.error.message)
+  }
+  must(await sb().rpc('assigned_chat',{p_client:clientId,p_body:body??null,p_upload:upload,p_name:file?.name??null}))
+}

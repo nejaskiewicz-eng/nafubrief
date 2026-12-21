@@ -95,12 +95,19 @@ export function ClientChrome({ children, email, client, sections }: { sections?:
   const current = tabs.find(([p]) => p === section) ?? tabs[0]
   useEffect(() => setMenu(false), [loc.pathname,loc.hash])
   useEffect(() => {
-    if(client.scoped) return
+    if(client.scoped) {
+      if(!sections?.some(([key])=>key==='wiadomosci')) return
+      let live=true
+      const refresh=()=>unreadCount(client.id,false).then(n=>{if(live)setUnread(n)}).catch(()=>{})
+      void refresh()
+      const timer=window.setInterval(refresh,20000)
+      return ()=>{live=false;window.clearInterval(timer)}
+    }
     unreadCount(client.id, false).then(setUnread).catch(() => {})
     caseUnread(client.id, false)
       .then((m) => setCaseDot(Object.values(m).reduce((a, b) => a + b, 0)))
       .catch(() => {})
-  }, [client.id, loc.pathname])
+  }, [client.id, loc.pathname, loc.hash, sections])
 
   return (
     <>
@@ -131,7 +138,7 @@ export function ClientChrome({ children, email, client, sections }: { sections?:
             </button>
             <div className="cz-tabs">
               {tabs.map(([path, label]) => sections ? (
-                <Link key={path} to={'/'+client.slug+(path?'#'+path:'')} className={current[0]===path?'active':''} aria-current={current[0]===path?'page':undefined} onClick={()=>setMenu(false)}>{label}</Link>
+                <Link key={path} to={'/'+client.slug+(path?'#'+path:'')} className={current[0]===path?'active':''} aria-current={current[0]===path?'page':undefined} onClick={()=>setMenu(false)}>{label}{path==='wiadomosci' && unread>0 && <span className="dotn">{unread}</span>}</Link>
               ) : (
                 <NavLink key={path} to={`/${client.slug}${path ? `/${path}` : ''}`} end>
                   {label}

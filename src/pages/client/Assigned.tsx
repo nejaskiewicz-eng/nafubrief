@@ -7,7 +7,8 @@ import type { PublicBrief, Client } from '../../lib/types'
 import { AccountBar, BriefForm } from './BriefForm'
 import { ClientChrome } from './ClientArea'
 import { surveyProgress } from '../../lib/format'
-import { Loading, CONTACT } from '../../components/ui'
+import Messages from '../../workspace/Messages'
+import { Loading } from '../../components/ui'
 
 type Item = {
   id: string
@@ -277,6 +278,11 @@ export default function Assigned({ client, email, preview }: { client: Client; e
       ['wiadomosci', 'Wiadomości'],
       ['konto', 'Moje konto'],
     )
+    if (!can('chat'))
+      sections.splice(
+        sections.findIndex(([key]) => key === 'wiadomosci'),
+        1,
+      )
     const tab = sections.find(([key]) => key === hash.slice(1))?.[0] ?? ''
     const sent = start.status === 'submitted'
     const progress = surveyProgress(start.schema, start.answers ?? {})
@@ -328,7 +334,7 @@ export default function Assigned({ client, email, preview }: { client: Client; e
                   {sent
                     ? 'Dziękuję za odpowiedzi. Sprawdzę ustalenia i skontaktuję się ze wskazanymi osobami.'
                     : 'Kroki 2 do 4 są w jednej ankiecie. Po jej wysłaniu przejmę koordynację prac z wyznaczonymi osobami.'}{' '}
-                  Obie umowy przekażę osobno do podpisu.
+                  <a href="#doc">Umowy i dokumenty</a> zawierają materiały do wglądu. Wersje do podpisu przekażę osobno.
                 </p>
                 <div className="row">
                   {offer && (
@@ -438,7 +444,35 @@ export default function Assigned({ client, email, preview }: { client: Client; e
                   </p>
                 )}
               </section>
-              {list('Udostępnione dokumenty', otherDocs, 'doc')}
+              {otherDocs.length > 0 && (
+                <p>
+                  Projekty umów są do uzgodnienia. Otwarcie lub pobranie dokumentu nie oznacza jego akceptacji.{' '}
+                  {can('chat') && <a href="#wiadomosci">Przekaż uwagi w wiadomości</a>}
+                </p>
+              )}
+              {otherDocs.map((d) => (
+                <section key={d.id} className="card stack">
+                  <h3>{d.title}</h3>
+                  {d.text && (
+                    <>
+                      <details>
+                        <summary>Czytaj dokument</summary>
+                        {excerpt(d.text)}
+                      </details>
+                      <div>
+                        <button
+                          className="btn"
+                          disabled={busy}
+                          onClick={() => perform(async () => (await import('./offerPdf')).offerPdf(d.title, d.text!))}
+                        >
+                          Pobierz PDF
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  {d.file && fileButton(data.files?.find((f) => f.id === d.file))}
+                </section>
+              ))}
             </>
           )}
           {tab === 'rozliczenia' && offer && (
@@ -515,25 +549,11 @@ export default function Assigned({ client, email, preview }: { client: Client; e
               {list('Podglądy', data.reviews, 'review')}
             </>
           )}
-          {tab === 'wiadomosci' && (
-            <section className="card stack">
+          {tab === 'wiadomosci' && can('chat') && (
+            <>
               <h2>Wiadomości</h2>
-              <p>Kontakt bezpośredni z Natalią Jaśkiewicz · NAFU Design</p>
-              <p>
-                Na tym koncie korespondencja odbywa się przez e-mail. Przycisk otworzy nową wiadomość w programie
-                pocztowym.
-              </p>
-              <div className="row">
-                <a
-                  className="btn btn-primary"
-                  href={'mailto:' + CONTACT.email + '?subject=' + encodeURIComponent(guide.project)}
-                >
-                  Napisz e-mail
-                </a>
-                <a href={CONTACT.phoneHref}>{CONTACT.phone}</a>
-              </div>
-              <span>{CONTACT.email}</span>
-            </section>
+              <Messages clientId={client.id} isAdmin={false} scoped preview={preview} />
+            </>
           )}
           {tab === 'konto' && (
             <section className="card stack">
@@ -545,6 +565,7 @@ export default function Assigned({ client, email, preview }: { client: Client; e
               <p>Hasło można zmienić przyciskiem „Zmień hasło” w nagłówku.</p>
               <h3>Zakres dostępu</h3>
               <ul>
+                {can('chat') && <li>Wiadomości projektu i załączniki</li>}
                 {data.plan?.length ? <li>Harmonogram projektu</li> : null}
                 {data.docs?.map((d) => (
                   <li key={d.id}>{d.title} · odczyt</li>
@@ -601,6 +622,12 @@ export default function Assigned({ client, email, preview }: { client: Client; e
             </nav>
           )}
           {list('Zadania', data.tasks, 'task')}
+          {can('chat') && (
+            <section>
+              <h2>Wiadomości</h2>
+              <Messages clientId={client.id} isAdmin={false} scoped preview={preview} />
+            </section>
+          )}
           {surveys}
           {list('Podglądy', data.reviews, 'review')}
           {list('Dokumenty', otherDocs, 'doc')}

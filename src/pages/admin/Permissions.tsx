@@ -8,6 +8,7 @@ type Option = { k: string; label: string }
 type Model = { members: Member[]; options: Option[] }
 const groups = [
   ['plan', 'Przebieg projektu'],
+  ['chat','Wiadomości'],
   ['task', 'Zadania', 'done', 'Oznaczanie wykonania'],
   ['brief', 'Ankiety z odpowiedziami', 'fill', 'Edycja i wysłanie'],
   ['review', 'Podglądy z komentarzami', 'comment', 'Dodawanie komentarzy'],
@@ -122,7 +123,7 @@ export default function Permissions({ client }: { client: Client }) {
                 ) : (
                   <>
                     <p className="muted">
-                      Bez dostępu do prywatnej korespondencji, haseł, spraw i zatwierdzania. Nowe elementy wymagają
+                      Bez dostępu do haseł, spraw i zatwierdzania. Włączenie wiadomości udostępnia całą rozmowę projektu i jej załączniki. Nowe elementy wymagają
                       osobnego nadania dostępu. Zmiany dotyczą wspólnych danych projektu.
                     </p>
                     {groups.map(([prefix, title, write, action]) => {
