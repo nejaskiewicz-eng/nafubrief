@@ -427,7 +427,7 @@ function Welcome({
             </span>
             {urgent && (
               <span className="wl-urgent">
-                Pilne. Proszę o możliwie szybkie przesłanie odpowiedzi.
+                {data.schema.onboarding?'Prześlij proszę odpowiedzi jak najszybciej.':'Pilne. Proszę o możliwie szybkie przesłanie odpowiedzi.'}
               </span>
             )}
             <div className="wl-kicker">{data.own_title ? 'Ankieta' : data.title}</div>
@@ -470,7 +470,7 @@ function Welcome({
               <img src="/brand/natalia.webp" alt="" />
               <span>
                 <strong>{CONTACT.names}</strong>
-                <span>NAFU Design. W razie pytań proszę o telefon</span>
+                <span>NAFU Design. {data.schema.onboarding?'Jeśli masz pytania, zadzwoń':'W razie pytań proszę o telefon'}</span>
               </span>
             </div>
           </div>
@@ -494,7 +494,7 @@ function Welcome({
           <div className="wl-step">
             <span className="n">3</span>
             <strong>Wysyłka</strong>
-            <span>Na końcu proszę wybrać „Sprawdź i wyślij”, a następnie potwierdzić wysyłkę.</span>
+            <span>{data.schema.onboarding?'Na końcu wybierz „Sprawdź i wyślij” i potwierdź wysyłkę.':'Na końcu proszę wybrać „Sprawdź i wyślij”, a następnie potwierdzić wysyłkę.'}</span>
           </div>
         </section>
 
@@ -531,7 +531,7 @@ function ThankYou({ data, backHref }: { data: PublicBrief; backHref?: string }) 
             </h1>
             <p className="lead">
               Odpowiedzi z ankiety „{data.title}” dotarły do NAFU Design. {data.schema.onboarding?.pending?.length?'Po podpisaniu obu umów i uzgodnieniu dostawców i zabezpieczeń odblokuję etap 2.':data.schema.onboarding?'To wszystko na tym etapie. Sprawdzę ustalenia i skontaktuję się w sprawie dalszych prac.':'Przeanalizuję je i odezwę się z propozycjami.'}
-              {'\n\n'}W sprawie zmian proszę o kontakt w panelu lub e-mailem.
+              {'\n\n'}{data.schema.onboarding?'Jeśli chcesz coś zmienić, napisz do mnie w panelu lub e-mailem.':'W sprawie zmian proszę o kontakt w panelu lub e-mailem.'}
             </p>
             <div className="row">
               {backHref && (

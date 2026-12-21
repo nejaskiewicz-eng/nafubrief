@@ -168,7 +168,7 @@ function BriefsTab({ client, briefs, reload }: { client: Client; briefs: Brief[]
               const current=await api.getBrief(b.id)
               const g=current.schema.onboarding
               if(!g?.pending?.length || current.status!=='submitted' || current.submitted_at!==b.submitted_at) {await reload();return}
-              await api.updateBrief(b.id,{status:'in_progress',submitted_at:null,title:'INSIDE ARTLANE | Zapowiedź i zespół',description:'Etap 2 z 2. Informacje do zapowiedzi i uprawnienia zespołu.',intro:'Proszę podać informacje do zapowiedzi i wskazać zespół. Proszę nie wpisywać haseł.',schema:{...current.schema,sections:[...current.schema.sections,...g.pending],onboarding:{...g,pending:undefined,decisionsAt:current.submitted_at??undefined,unlockedAt:new Date().toISOString()}}})
+              await api.updateBrief(b.id,{status:'in_progress',submitted_at:null,title:'INSIDE ARTLANE | Zapowiedź i zespół',description:'Etap 2 z 2. Informacje do zapowiedzi i uprawnienia zespołu.',intro:'Podaj informacje do zapowiedzi i wskaż zespół. Nie wpisuj haseł.',schema:{...current.schema,sections:[...current.schema.sections,...g.pending],onboarding:{...g,pending:undefined,decisionsAt:current.submitted_at??undefined,unlockedAt:new Date().toISOString()}}})
               await reload()
               toast('Drugi etap ankiety jest dostępny. Decyzje z pierwszego etapu zachowano.')
             } catch(e){toast((e as Error).message)}
@@ -541,7 +541,7 @@ function ShareModal({ client, creds, onClose, briefs }: { client: Client; briefs
   const guide=briefs.find(b=>b.schema.onboarding)?.schema.onboarding
   const prefKey = `nafu-form-${client.id}`
   const [form, setForm] = useState<Form>(() => {
-    if(guide) return 'pani'
+    if(guide) return guide.greeting.startsWith('Cześć') ? 'ty' : 'pani'
     try {
       return (localStorage.getItem(prefKey) as Form) || 'ty'
     } catch {
@@ -550,7 +550,7 @@ function ShareModal({ client, creds, onClose, briefs }: { client: Client; briefs
   })
   const greetKey = (f: Form) => `nafu-greet-${client.id}-${f}`
   const defaultGreeting = (f: Form) => {
-    if(guide && f==='pani') return guide.greeting
+    if(guide && f===(guide.greeting.startsWith('Cześć')?'ty':'pani')) return guide.greeting
     try {
       const saved = localStorage.getItem(greetKey(f))
       if (saved) return saved
@@ -564,7 +564,7 @@ function ShareModal({ client, creds, onClose, briefs }: { client: Client; briefs
   }
   const [greeting, setGreeting] = useState(() => defaultGreeting(form))
   const compose = (f: Form, g: string) =>
-    guide ? [g, guide.invitation, 'Panel: '+loginLink()+'\nE-mail: '+(creds?.email || client.login_email || client.email || ''), creds ? 'Hasło tymczasowe: '+creds.password+'\nPrzy pierwszym logowaniu proszę ustawić własne hasło.' : '', 'Pozdrawiam serdecznie\nNatalia Jaśkiewicz\nNAFU Design\n'+CONTACT.phone].filter(Boolean).join('\n\n') :
+    guide ? [g, guide.invitation, 'Panel: '+loginLink()+'\nE-mail: '+(creds?.email || client.login_email || client.email || ''), creds ? 'Hasło tymczasowe: '+creds.password+'\nPrzy pierwszym logowaniu ustaw własne hasło.' : '', 'Pozdrawiam serdecznie\nNatalia Jaśkiewicz\nNAFU Design\n'+CONTACT.phone].filter(Boolean).join('\n\n') :
     buildMessage({ form: f, greeting: g, hasAccount: !!client.user_id, creds, loginEmail: client.login_email, portal: portalLink(client) })
   const [message, setMessage] = useState(() => compose(form, greeting))
 

@@ -209,9 +209,9 @@ export default function Assigned({ client, email, preview }: { client: Client; e
           {start && start.status !== 'submitted' && (
             <p>
               {locked
-                ? 'Proszę przeczytać ofertę i obie umowy, przekazać decyzję i potwierdzić dane do faktur. Dane zespołu zostaną odblokowane po podpisaniu umów i uzgodnieniu warunków powierzenia.'
-                : 'Proszę przygotować kontakt na stronę oraz imiona, nazwiska, adresy e-mail i zakres obowiązków członków zespołu.'}{' '}
-              Proszę nie wpisywać haseł.
+                ? 'Przeczytaj ofertę i obie umowy, przekaż decyzję i potwierdź dane do faktur. Dane zespołu zostaną odblokowane po podpisaniu umów i uzgodnieniu warunków powierzenia.'
+                : 'Przygotuj kontakt na stronę oraz imiona, nazwiska, adresy e-mail i zakres obowiązków członków zespołu.'}{' '}
+              Nie wpisuj haseł.
             </p>
           )}
           {locked && start?.status === 'submitted' && (
@@ -333,7 +333,7 @@ export default function Assigned({ client, email, preview }: { client: Client; e
                 <div className="eyebrow">{guide.project}</div>
                 <h2 style={{ fontSize: 'clamp(26px,4vw,42px)' }}>{guide.greeting}</h2>
                 <p>
-                  Witam w przestrzeni projektowej {guide.project}. Przygotowałam dla Pani ofertę, harmonogram i jedną
+                  W panelu {guide.project} znajdziesz ofertę, harmonogram i jedną
                   ankietę.
                 </p>
                 <div className="owner-status">
@@ -358,10 +358,10 @@ export default function Assigned({ client, email, preview }: { client: Client; e
                   {locked
                     ? sent
                       ? 'Dziękuję za decyzje. Po podpisaniu umów i uzgodnieniu zasad przetwarzania danych otworzę drugą część ankiety.'
-                      : 'Na początek proszę wypełnić etap 1 bez danych pracowników i plików. Proszę zapoznać się z projektami w zakładce '
+                      : 'Na początek wypełnij etap 1 bez danych pracowników i plików. Przejrzyj projekty umów w zakładce '
                     : sent
                       ? 'Dziękuję. Przejmuję koordynację prac ze wskazanymi osobami.'
-                      : 'Proszę dokończyć ankietę. Pierwsze decyzje są zapisane.'}
+                      : 'Dokończ ankietę. Pierwsze decyzje są zapisane.'}
                   {locked && !sent && <a href="#doc">Umowy i dokumenty</a>}
                 </p>
                 <div className="row">
@@ -527,7 +527,7 @@ export default function Assigned({ client, email, preview }: { client: Client; e
               <p>
                 {locked
                   ? 'Dane zespołu można przekazać dopiero po podpisaniu obu umów, uzgodnieniu dostawców i zabezpieczeń oraz odblokowaniu etapu 2 przez NAFU.'
-                  : 'Proszę podać imię, nazwisko, służbowy e-mail, zakres współpracy i uprawnienia każdej osoby. W ostatniej części ustalimy dostęp osoby odpowiedzialnej za oprawę wizualną.'}
+                  : 'Podaj imię, nazwisko, służbowy e-mail, zakres współpracy i uprawnienia każdej osoby. W ostatniej części ustalimy dostęp osoby odpowiedzialnej za oprawę wizualną.'}
               </p>
               <p>
                 Wskazanie osoby nie tworzy konta. Uprawnienia nadaję osobno po ustaleniu zakresu. Oferta i rozliczenia
@@ -586,7 +586,7 @@ export default function Assigned({ client, email, preview }: { client: Client; e
               <h2>Wiadomości</h2>
               {locked && (
                 <p>
-                  Do czasu uzgodnienia powierzenia proszę ograniczyć rozmowę do spraw umownych. Proszę nie przesyłać
+                  Do czasu uzgodnienia powierzenia ogranicz rozmowę do spraw umownych. Nie przesyłaj
                   danych zespołu, plików ani haseł.
                 </p>
               )}
